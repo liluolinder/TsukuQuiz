@@ -43,7 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-[74px] shrink-0 flex-col items-center gap-2 border-r border-line bg-black/25 py-4">
+      <aside className="sticky top-0 flex h-screen w-[74px] shrink-0 flex-col items-center gap-2 border-r border-line bg-surface-2 py-4">
         <Link
           href="/"
           className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/30"
@@ -64,19 +64,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               className={`grid h-11 w-11 place-items-center rounded-xl border transition ${
                 active
                   ? "border-accent/40 bg-accent/12 text-accent"
-                  : "border-transparent text-faint hover:border-line hover:bg-white/5 hover:text-body"
+                  : "border-transparent text-faint hover:border-line hover:bg-surface-1 hover:text-body"
               }`}
             >
               <NavIcon name={item.icon} />
             </Link>
           );
         })}
-        <div className="mt-auto flex flex-col items-center gap-2 text-[11px] text-faint">
+        <div className="mt-auto flex flex-col items-center gap-2 text-[calc(11px*var(--fs))] text-faint">
           <span
-            className={`h-2 w-2 rounded-full ${settings.aiEnabled ? "bg-accent" : "bg-white/20"}`}
+            className={`h-2 w-2 rounded-full ${settings.aiEnabled ? "bg-accent" : "bg-surface-2"}`}
             title={settings.aiEnabled ? "AI 已启用" : "AI 未配置"}
           />
-          <span className="[writing-mode:vertical-rl] tracking-widest text-[10px] uppercase">
+          <span className="[writing-mode:vertical-rl] tracking-widest text-[calc(10px*var(--fs))] uppercase">
             {ready ? `${papers.length} papers` : "loading"}
           </span>
         </div>

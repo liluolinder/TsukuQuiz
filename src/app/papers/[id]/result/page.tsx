@@ -202,10 +202,10 @@ export default function ResultPage() {
     }
   };
 
-  if (!ready) return <div className="px-7 py-6 text-[13px] text-faint">正在读取成绩…</div>;
+  if (!ready) return <div className="px-7 py-6 text-[calc(13px*var(--fs))] text-faint">正在读取成绩…</div>;
   if (!paper || !attempt) {
     return (
-      <div className="px-7 py-6 text-[13px] text-faint">
+      <div className="px-7 py-6 text-[calc(13px*var(--fs))] text-faint">
         找不到这次作答记录。
         <Link href="/" className="ml-2 text-accent">
           返回题库
@@ -232,7 +232,7 @@ export default function ResultPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-7 py-6">
-      <div className="flex items-center gap-2 text-[12px] text-faint">
+      <div className="flex items-center gap-2 text-[calc(12px*var(--fs))] text-faint">
         <Link href="/" className="hover:text-body">
           题库
         </Link>
@@ -264,13 +264,13 @@ export default function ResultPage() {
                 tone: "text-body",
               },
             ].map((item) => (
-              <div key={item.label} className="rounded-xl border border-line bg-white/3 px-3 py-2">
-                <div className={`text-[17px] font-semibold ${item.tone}`}>{item.value}</div>
-                <div className="mt-0.5 text-[10.5px] text-faint">{item.label}</div>
+              <div key={item.label} className="rounded-xl border border-line bg-surface-1 px-3 py-2">
+                <div className={`text-[calc(17px*var(--fs))] font-semibold ${item.tone}`}>{item.value}</div>
+                <div className="mt-0.5 text-[calc(10.5px*var(--fs))] text-faint">{item.label}</div>
               </div>
             ))}
           </div>
-          <div className="text-[11.5px] text-faint">
+          <div className="text-[calc(11.5px*var(--fs))] text-faint">
             {phase === "grading" || phase === "explaining" ? (
               <span className="text-warning">{message}</span>
             ) : message ? (
@@ -298,14 +298,14 @@ export default function ResultPage() {
               重试 AI 批改
             </Button>
           ) : null}
-          <Link href="/" className="text-center text-[12px] text-faint hover:text-body">
+          <Link href="/" className="text-center text-[calc(12px*var(--fs))] text-faint hover:text-body">
             返回题库
           </Link>
         </div>
       </header>
 
       <section className="flex flex-col gap-2">
-        <h2 className="px-1 text-[14px] font-medium text-body">逐题批改</h2>
+        <h2 className="px-1 text-[calc(14px*var(--fs))] font-medium text-body">逐题批改</h2>
         {paper.questions.map((question, index) => {
           const groupIdx = groupIndexById.get(index) ?? -1;
           const group = groupIdx >= 0 ? groups[groupIdx] : null;
@@ -323,8 +323,8 @@ export default function ResultPage() {
               {showHeader && group ? (
                 <div className="mt-3 flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2 px-1">
-                    <span className="text-[12px] font-medium text-muted">{group.title}</span>
-                    <span className="text-[10.5px] text-faint">
+                    <span className="text-[calc(12px*var(--fs))] font-medium text-muted">{group.title}</span>
+                    <span className="text-[calc(10.5px*var(--fs))] text-faint">
                       {group.items.length} 题 · {Math.round(groupScore * 10) / 10}/{groupFull} 分
                     </span>
                     <span className="h-px flex-1 bg-line" />
@@ -348,11 +348,11 @@ export default function ResultPage() {
                   </div>
                   {(attempt.sectionOverviews ?? {})[group.id] ? (
                     <div className="rounded-lg border border-accent/20 bg-accent/6 px-3 py-2">
-                      <div className="mb-1 flex items-center gap-1.5 text-[10.5px] text-accent">
+                      <div className="mb-1 flex items-center gap-1.5 text-[calc(10.5px*var(--fs))] text-accent">
                         本大题分析
                         <span className="text-faint">（{target?.model ?? "AI"}）</span>
                       </div>
-                      <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                      <div className="whitespace-pre-wrap text-[calc(12.5px*var(--fs))] leading-relaxed text-muted">
                         {(attempt.sectionOverviews ?? {})[group.id]}
                       </div>
                     </div>
@@ -363,17 +363,17 @@ export default function ResultPage() {
               <button
                 type="button"
                 onClick={() => setOpen((current) => ({ ...current, [question.id]: !expanded }))}
-                className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-white/3"
+                className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-surface-1"
               >
-                <span className="text-[12px] text-faint">{questionNumber(question, index)}</span>
+                <span className="text-[calc(12px*var(--fs))] text-faint">{questionNumber(question, index)}</span>
                 <Badge>{QUESTION_TYPE_LABEL[question.type]}</Badge>
-                <span className="min-w-0 flex-1 truncate text-[13px] text-body/90">
+                <span className="min-w-0 flex-1 truncate text-[calc(13px*var(--fs))] text-body/90">
                   {question.stem.blocks
                     .map((block) => (block.kind === "paragraph" || block.kind === "quote" ? block.text : ""))
                     .join(" ")
                     .slice(0, 80) || "（无题干）"}
                 </span>
-                <span className="shrink-0 text-[12px] text-muted">
+                <span className="shrink-0 text-[calc(12px*var(--fs))] text-muted">
                   {grade ? `${Math.round(grade.score * 10) / 10} / ${grade.fullScore}` : "—"}
                 </span>
                 <Badge tone={status.tone}>{status.label}</Badge>
@@ -382,15 +382,15 @@ export default function ResultPage() {
               {expanded ? (
                 <div className="flex flex-col gap-3 border-t border-line px-4 py-3">
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-lg border border-line bg-black/20 px-3 py-2">
-                      <div className="text-[10.5px] text-faint">你的答案</div>
-                      <div className="mt-1 whitespace-pre-wrap text-[12.5px] text-body/90">
+                    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+                      <div className="text-[calc(10.5px*var(--fs))] text-faint">你的答案</div>
+                      <div className="mt-1 whitespace-pre-wrap text-[calc(12.5px*var(--fs))] text-body/90">
                         {answerDisplay(attempt.answers[question.id])}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-line bg-black/20 px-3 py-2">
-                      <div className="text-[10.5px] text-faint">标准答案</div>
-                      <div className="mt-1 whitespace-pre-wrap text-[12.5px] text-body/90">
+                    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+                      <div className="text-[calc(10.5px*var(--fs))] text-faint">标准答案</div>
+                      <div className="mt-1 whitespace-pre-wrap text-[calc(12.5px*var(--fs))] text-body/90">
                         {grade?.expected && !question.reference.choiceIds.length && question.type !== "fill_blank"
                           ? grade.expected
                           : expectedDisplay(question)}
@@ -398,20 +398,20 @@ export default function ResultPage() {
                     </div>
                   </div>
                   {grade?.feedback ? (
-                    <div className="text-[12.5px] leading-relaxed text-muted">
+                    <div className="text-[calc(12.5px*var(--fs))] leading-relaxed text-muted">
                       <span className="text-faint">反馈：</span>
                       {grade.feedback}
                     </div>
                   ) : null}
                   {explanation ? (
                     <div className="rounded-lg border border-info/20 bg-info/6 px-3 py-2">
-                      <div className="mb-1 flex items-center gap-1.5 text-[10.5px] text-info">
+                      <div className="mb-1 flex items-center gap-1.5 text-[calc(10.5px*var(--fs))] text-info">
                         解析
                         <span className="text-faint">
                           {grade?.explanationSource === "ai" ? "（AI 生成）" : "（试卷自带）"}
                         </span>
                       </div>
-                      <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                      <div className="whitespace-pre-wrap text-[calc(12.5px*var(--fs))] leading-relaxed text-muted">
                         {explanation}
                       </div>
                     </div>
@@ -425,16 +425,16 @@ export default function ResultPage() {
                       >
                         让 AI 写解析
                       </Button>
-                      {!target ? <span className="text-[11px] text-faint">（需先在设置里配置模型服务）</span> : null}
+                      {!target ? <span className="text-[calc(11px*var(--fs))] text-faint">（需先在设置里配置模型服务）</span> : null}
                     </div>
                   )}
                   {grade?.aiNote ? (
                     <div className="rounded-lg border border-accent/20 bg-accent/6 px-3 py-2">
-                      <div className="mb-1 flex items-center gap-1.5 text-[10.5px] text-accent">
+                      <div className="mb-1 flex items-center gap-1.5 text-[calc(10.5px*var(--fs))] text-accent">
                         AI 分析
                         <span className="text-faint">（总解析）</span>
                       </div>
-                      <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                      <div className="whitespace-pre-wrap text-[calc(12.5px*var(--fs))] leading-relaxed text-muted">
                         {grade.aiNote}
                       </div>
                     </div>
@@ -443,8 +443,8 @@ export default function ResultPage() {
                     <>
                       <Divider />
                       <div>
-                        <div className="mb-1 text-[10.5px] text-faint">评分要点</div>
-                        <ul className="list-inside list-disc text-[12px] leading-relaxed text-muted">
+                        <div className="mb-1 text-[calc(10.5px*var(--fs))] text-faint">评分要点</div>
+                        <ul className="list-inside list-disc text-[calc(12px*var(--fs))] leading-relaxed text-muted">
                           {question.reference.rubric.map((item) => (
                             <li key={item}>{item}</li>
                           ))}
@@ -453,8 +453,8 @@ export default function ResultPage() {
                     </>
                   ) : null}
                   <div>
-                    <div className="mb-1 text-[10.5px] text-faint">题干</div>
-                    <div className="rounded-lg border border-line bg-black/20 px-3 py-2">
+                    <div className="mb-1 text-[calc(10.5px*var(--fs))] text-faint">题干</div>
+                    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
                       <ContentBlocks content={question.stem} />
                     </div>
                   </div>

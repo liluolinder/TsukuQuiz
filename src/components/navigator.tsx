@@ -66,17 +66,17 @@ export function QuestionNavigator({
         type="button"
         aria-label="关闭题目导航"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-black/45 backdrop-blur-[2px]"
+        className="absolute inset-0 cursor-default bg-scrim backdrop-blur-[2px]"
       />
-      <aside className="relative flex h-full w-full max-w-[430px] flex-col border-l border-line bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,.8)]">
+      <aside className="relative flex h-full w-full max-w-[430px] flex-col border-l border-line bg-panel shadow-[var(--shadow-strong)]">
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <span className="text-[14px] font-medium text-body">题目导航</span>
+          <span className="text-[calc(14px*var(--fs))] font-medium text-body">题目导航</span>
           <Badge tone="accent">已答 {answered} / {total}</Badge>
-          <span className="ml-auto text-[11px] text-faint">Esc 关闭</span>
+          <span className="ml-auto text-[calc(11px*var(--fs))] text-faint">Esc 关闭</span>
           <button
             type="button"
             onClick={onClose}
-            className="ml-2 grid h-7 w-7 place-items-center rounded-lg border border-line text-faint transition hover:bg-white/5 hover:text-body"
+            className="ml-2 grid h-7 w-7 place-items-center rounded-lg border border-line text-faint transition hover:bg-surface-1 hover:text-body"
             title="关闭"
           >
             ✕
@@ -86,8 +86,8 @@ export function QuestionNavigator({
           {groups.map((group) => (
             <section key={group.id} className="mb-4">
               <div className="mb-2 flex items-center gap-2 px-1">
-                <span className="truncate text-[11.5px] font-medium text-muted">{group.title}</span>
-                <span className="text-[10.5px] text-faint">{group.indices.length} 题</span>
+                <span className="truncate text-[calc(11.5px*var(--fs))] font-medium text-muted">{group.title}</span>
+                <span className="text-[calc(10.5px*var(--fs))] text-faint">{group.indices.length} 题</span>
               </div>
               <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5">
                 {group.indices.map((index) => {
@@ -108,13 +108,13 @@ export function QuestionNavigator({
                           ? "border-accent/50 bg-accent/15"
                           : done
                             ? "border-accent/25 bg-accent/6 hover:border-accent/40 hover:bg-accent/10"
-                            : "border-line bg-white/3 hover:border-line-strong hover:bg-white/6"
+                            : "border-line bg-surface-1 hover:border-line-strong hover:bg-surface-2"
                       }`}
                     >
-                      <span className={`text-[12.5px] ${active ? "text-accent" : "text-body/90"}`}>
+                      <span className={`text-[calc(12.5px*var(--fs))] ${active ? "text-accent" : "text-body/90"}`}>
                         {questionNumber(question, index)}
                       </span>
-                      <span className="text-[9.5px] text-faint">{QUESTION_TYPE_LABEL[question.type]}</span>
+                      <span className="text-[calc(9.5px*var(--fs))] text-faint">{QUESTION_TYPE_LABEL[question.type]}</span>
                       {flagged.has(question.id) ? (
                         <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-warning" />
                       ) : null}
@@ -128,10 +128,10 @@ export function QuestionNavigator({
             </section>
           ))}
         </div>
-        <footer className="flex items-center gap-3 border-t border-line px-4 py-2 text-[10.5px] text-faint">
+        <footer className="flex items-center gap-3 border-t border-line px-4 py-2 text-[calc(10.5px*var(--fs))] text-faint">
           <span className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full bg-accent" /> 已答</span>
           <span className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full bg-warning" /> 已标记</span>
-          <span className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full bg-white/20" /> 未答</span>
+          <span className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full bg-surface-2" /> 未答</span>
         </footer>
       </aside>
     </div>

@@ -11,11 +11,11 @@ function BlockView({ block }: { block: Block }) {
   switch (block.kind) {
     case "paragraph":
       return (
-        <p className="text-[14.5px] leading-[1.85] text-body/92 whitespace-pre-wrap">{block.text}</p>
+        <p className="text-[calc(14.5px*var(--fs))] leading-[1.85] text-body/92 whitespace-pre-wrap">{block.text}</p>
       );
     case "quote":
       return (
-        <blockquote className="rounded-lg border border-line bg-white/4 px-3.5 py-2.5 text-[14px] leading-[1.8] text-muted">
+        <blockquote className="rounded-lg border border-line bg-surface-1 px-3.5 py-2.5 text-[calc(14px*var(--fs))] leading-[1.8] text-muted">
           <span className="text-faint">“</span>
           {block.text}
           <span className="text-faint">”</span>
@@ -23,13 +23,13 @@ function BlockView({ block }: { block: Block }) {
       );
     case "code":
       return (
-        <div className="overflow-hidden rounded-lg border border-line bg-black/40">
+        <div className="overflow-hidden rounded-lg border border-line bg-field">
           {block.language ? (
-            <div className="border-b border-line px-3 py-1.5 font-mono text-[11px] text-faint">
+            <div className="border-b border-line px-3 py-1.5 font-mono text-[calc(11px*var(--fs))] text-faint">
               {block.language}
             </div>
           ) : null}
-          <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed text-body/85">
+          <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[calc(12.5px*var(--fs))] leading-relaxed text-body/85">
             {block.code}
           </pre>
         </div>
@@ -41,7 +41,7 @@ function BlockView({ block }: { block: Block }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={block.uri} alt={block.caption ?? "题目图片"} className="max-h-[420px] w-auto" />
           {block.caption ? (
-            <figcaption className="border-t border-line px-3 py-1.5 text-[11px] text-faint">
+            <figcaption className="border-t border-line px-3 py-1.5 text-[calc(11px*var(--fs))] text-faint">
               {block.caption}
             </figcaption>
           ) : null}
@@ -49,8 +49,8 @@ function BlockView({ block }: { block: Block }) {
       );
     case "audio":
       return (
-        <div className="rounded-lg border border-line bg-white/4 px-3.5 py-2.5">
-          <div className="mb-2 text-[12px] text-muted">{block.caption || "听力音频"}</div>
+        <div className="rounded-lg border border-line bg-surface-1 px-3.5 py-2.5">
+          <div className="mb-2 text-[calc(12px*var(--fs))] text-muted">{block.caption || "听力音频"}</div>
           <audio controls src={block.uri} className="w-full" />
         </div>
       );
@@ -82,14 +82,14 @@ export function ContentBlocks({
         if (block.kind === "paragraph" && isDirections(block.text)) {
           return (
             <div key={index} className="rounded-lg border border-info/20 bg-info/8 px-3.5 py-2.5">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-info">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[calc(11px*var(--fs))] font-medium tracking-wide text-info">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="12" cy="12" r="9" />
                   <path d="M12 8h.01M11 12h1v4h1" strokeLinecap="round" />
                 </svg>
                 题目说明 · Directions
               </div>
-              <p className="text-[12.5px] leading-[1.75] text-muted">{block.text}</p>
+              <p className="text-[calc(12.5px*var(--fs))] leading-[1.75] text-muted">{block.text}</p>
             </div>
           );
         }
@@ -109,13 +109,13 @@ export function ContentBlocks({
               }}
             >
               <span
-                className="mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[10.5px] font-medium"
+                className="mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(10.5px*var(--fs))] font-medium"
                 style={{ borderColor: `rgba(${tone},0.45)`, color: `rgb(${tone})` }}
                 title={matched ? `段落 ${label}` : `第 ${label} 段`}
               >
                 {label}
               </span>
-              <p className="flex-1 text-[14px] leading-[1.85] whitespace-pre-wrap text-body/92">{body}</p>
+              <p className="flex-1 text-[calc(14px*var(--fs))] leading-[1.85] whitespace-pre-wrap text-body/92">{body}</p>
             </div>
           );
         }

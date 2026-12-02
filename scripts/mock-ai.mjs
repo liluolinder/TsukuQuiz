@@ -2,6 +2,12 @@ import http from "node:http";
 
 /** 本地 mock 模型服务：按请求里的 questionId 回固定格式的批改/解析，用于端到端验证 AI 链路。 */
 const server = http.createServer((request, response) => {
+  // 模型列表：给「一键获取模型」用
+  if (request.method === "GET" && (request.url ?? "").includes("/models")) {
+    response.setHeader("content-type", "application/json");
+    response.end(JSON.stringify({ data: [{ id: "mock-1" }, { id: "mock-2" }] }));
+    return;
+  }
   let body = "";
   request.on("data", (chunk) => {
     body += chunk;

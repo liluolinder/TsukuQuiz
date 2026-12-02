@@ -147,6 +147,10 @@ await page.evaluate(async () => {
 
 // ---------- 3) 材料题整组 + 词库填字母
 await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await wait(900);
+const firstHeader = await page.evaluate(() => document.querySelector("header")?.innerText ?? "");
+check("写作排在第一位（无数字题号）", firstHeader.includes("写作") && !firstHeader.includes("第 31 题"), firstHeader.replace(/\s+/g, " "));
+await clickText("下一题");
 await page.waitForSelector('button[title^="把选项"]', { timeout: 20000 });
 const chipCount = await page.$$eval('button[title^="把选项"]', (nodes) => nodes.length);
 check("词库渲染 15 个词条", chipCount === 15, `found=${chipCount}`);
@@ -297,9 +301,29 @@ await shot("09-ai-explanation");
 
 // ---------- 7) 设置页
 await page.goto(`${BASE}/settings`, { waitUntil: "networkidle2" });
+await clickText("AI 设置");
+await wait(400);
 await shot("10-settings");
 const settingsText = await page.evaluate(() => document.body.innerText);
 check("设置页读到已配置服务", settingsText.includes("Mock 模型"), "");
+
+// 一键获取模型
+const providerBtn = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("button")).find((node) =>
+      (node.textContent ?? "").includes("Mock 模型"),
+    ) ?? null,
+);
+await providerBtn.asElement()?.click();
+await wait(300);
+await clickText("一键获取模型");
+await wait(1200);
+const fetchedText = await page.evaluate(() => document.body.innerText);
+const textareaValue = await page.evaluate(
+  () => document.querySelector("textarea")?.value ?? "",
+);
+check("一键获取模型写入列表", fetchedText.includes("已获取") && textareaValue.includes("mock-2"), textareaValue);
+await shot("10b-settings-models");
 
 check("无控制台错误", errors.length === 0, errors.slice(0, 3).join(" | "));
 console.log(failures.length === 0 ? "ALL CHECKS PASSED" : `FAILURES: ${failures.join(", ")}`);

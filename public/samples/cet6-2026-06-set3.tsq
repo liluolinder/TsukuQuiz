@@ -290,6 +290,58 @@
   },
   "questions": [
     {
+      "blanks": [],
+      "difficulty": "medium",
+      "id": "q-writing",
+      "materialId": "",
+      "options": [],
+      "outlineId": "p1",
+      "reference": {
+        "choiceIds": [],
+        "explanation": "写作是生产性任务，无 ABCD 标准答案。【审题】首句已给定，必须照抄；核心是论证「全球化时代，深入理解传统文化是文化自信之源」，三个关键词 globalization / traditional Chinese culture / cultural confidence 缺一不可。【结构】第一段现象引入，第二段因果链 + 春节例证（Only by… can we…；not out of habit, but out of identity），第三段行动呼吁并升华（The deeper…, the more confident…）。【易错】脱离首句另起话题、只喊口号不举例、把文化自信写成狭隘排外、字数超出范围。",
+        "judge": null,
+        "rubric": [
+          "开头逐字照抄题目给定句子（Faced with growing globalization…cultural confidence.）",
+          "全文 150–200 词，词数不足或超限扣分",
+          "围绕 globalization → 传统文化理解 → cultural confidence 的因果链论证，三个关键词都要回应",
+          "至少一个具体例证（春节、书法、京剧等）",
+          "三段式结构：现象引入—分析论证—行动呼吁与升华",
+          "语言正式、衔接自然，避免口号化与中式表达",
+          "cultural confidence ≠ 排外民族主义，不可写成对抗西方文化"
+        ],
+        "text": "Faced with growing globalization,students realize that a deep understanding of traditional Chinese culture helps cultivate cultural confidence. In an age when Western brands, movies and festivals flood daily life, many young people begin to look back at their own roots. They find that cultural confidence cannot be borrowed from outside; it must grow from real knowledge of what their ancestors created.\n\nThe reason is not hard to understand. Globalization exposes us to different values, yet it also makes us question who we are. Only by learning the ideas behind Confucianism, the beauty of calligraphy, or the spirit of traditional festivals can we answer that question with pride. Take the Spring Festival as an example: those who understand its meaning of reunion and renewal celebrate it not out of habit, but out of identity.\n\nTherefore, college students should actively read classics, visit museums and practice folk arts. The deeper we understand traditional Chinese culture, the more confident we become in facing the world."
+      },
+      "score": 20.0,
+      "source": "2026-06 六级第3套 · Part I Writing",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "Part I Writing (30 minutes)"
+          },
+          {
+            "kind": "paragraph",
+            "text": "Directions: For this part, you are allowed 30 minutes to write an essay that begins with the sentence \"Faced with growing globalization,students realize that a deep understanding of traditional Chinese culture helps cultivate cultural confidence.\" You can make comments, cite examples or use your personal experiences to develop your essay. You should write at least 150 words but no more than 200 words."
+          },
+          {
+            "kind": "paragraph",
+            "text": "You should copy the sentence given in quotes at the beginning of your essay."
+          },
+          {
+            "kind": "paragraph",
+            "text": "要求：按 Directions 完成作文，开头必须逐字照抄题目给定的句子，全文 150–200 词。"
+          }
+        ]
+      },
+      "tags": [
+        "写作",
+        "议论文",
+        "文化自信",
+        "六级真题"
+      ],
+      "type": "essay"
+    },
+    {
       "blanks": [
         {
           "id": "1",
@@ -5228,58 +5280,6 @@
         "六级真题"
       ],
       "type": "single_choice"
-    },
-    {
-      "blanks": [],
-      "difficulty": "medium",
-      "id": "q-writing",
-      "materialId": "",
-      "options": [],
-      "outlineId": "p1",
-      "reference": {
-        "choiceIds": [],
-        "explanation": "写作是生产性任务，无 ABCD 标准答案。【审题】首句已给定，必须照抄；核心是论证「全球化时代，深入理解传统文化是文化自信之源」，三个关键词 globalization / traditional Chinese culture / cultural confidence 缺一不可。【结构】第一段现象引入，第二段因果链 + 春节例证（Only by… can we…；not out of habit, but out of identity），第三段行动呼吁并升华（The deeper…, the more confident…）。【易错】脱离首句另起话题、只喊口号不举例、把文化自信写成狭隘排外、字数超出范围。",
-        "judge": null,
-        "rubric": [
-          "开头逐字照抄题目给定句子（Faced with growing globalization…cultural confidence.）",
-          "全文 150–200 词，词数不足或超限扣分",
-          "围绕 globalization → 传统文化理解 → cultural confidence 的因果链论证，三个关键词都要回应",
-          "至少一个具体例证（春节、书法、京剧等）",
-          "三段式结构：现象引入—分析论证—行动呼吁与升华",
-          "语言正式、衔接自然，避免口号化与中式表达",
-          "cultural confidence ≠ 排外民族主义，不可写成对抗西方文化"
-        ],
-        "text": "Faced with growing globalization,students realize that a deep understanding of traditional Chinese culture helps cultivate cultural confidence. In an age when Western brands, movies and festivals flood daily life, many young people begin to look back at their own roots. They find that cultural confidence cannot be borrowed from outside; it must grow from real knowledge of what their ancestors created.\n\nThe reason is not hard to understand. Globalization exposes us to different values, yet it also makes us question who we are. Only by learning the ideas behind Confucianism, the beauty of calligraphy, or the spirit of traditional festivals can we answer that question with pride. Take the Spring Festival as an example: those who understand its meaning of reunion and renewal celebrate it not out of habit, but out of identity.\n\nTherefore, college students should actively read classics, visit museums and practice folk arts. The deeper we understand traditional Chinese culture, the more confident we become in facing the world."
-      },
-      "score": 20.0,
-      "source": "2026-06 六级第3套 · Part I Writing",
-      "stem": {
-        "blocks": [
-          {
-            "kind": "paragraph",
-            "text": "Part I Writing (30 minutes)"
-          },
-          {
-            "kind": "paragraph",
-            "text": "Directions: For this part, you are allowed 30 minutes to write an essay that begins with the sentence \"Faced with growing globalization,students realize that a deep understanding of traditional Chinese culture helps cultivate cultural confidence.\" You can make comments, cite examples or use your personal experiences to develop your essay. You should write at least 150 words but no more than 200 words."
-          },
-          {
-            "kind": "paragraph",
-            "text": "You should copy the sentence given in quotes at the beginning of your essay."
-          },
-          {
-            "kind": "paragraph",
-            "text": "要求：按 Directions 完成作文，开头必须逐字照抄题目给定的句子，全文 150–200 词。"
-          }
-        ]
-      },
-      "tags": [
-        "写作",
-        "议论文",
-        "文化自信",
-        "六级真题"
-      ],
-      "type": "essay"
     },
     {
       "blanks": [],

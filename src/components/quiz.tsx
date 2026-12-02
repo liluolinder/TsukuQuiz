@@ -17,7 +17,10 @@ export function optionLetter(index: number): string {
   return String(index + 1);
 }
 
-/** 题号：题干自带原卷题号（如「36. …」或「第 26 空：…」）时用它，否则用卷内序号。 */
+/**
+ * 题号/标签：题干自带原卷题号（「36. …」「第 26 空：…」）就用它；
+ * 写作、翻译这类原卷不编号的大题用中文名，其余退回卷内序号。
+ */
 export function questionNumber(question: Question, index: number): string {
   const text = question.stem.blocks
     .map((block) => (block.kind === "paragraph" || block.kind === "quote" ? block.text : ""))
@@ -27,7 +30,14 @@ export function questionNumber(question: Question, index: number): string {
   if (leading) return leading[1];
   const blank = text.match(/第\s*(\d{1,3})\s*[空题]/);
   if (blank) return blank[1];
+  if (/^part\s+i\b/i.test(text) && /writing/i.test(text)) return "写作";
+  if (/^part\s+iv\b/i.test(text) && /translation/i.test(text)) return "翻译";
   return String(index + 1);
+}
+
+/** 题号是否是数字（决定卡片上写「第 N 题」还是直接写「写作」）。 */
+export function isNumericLabel(label: string): boolean {
+  return /^\d+$/.test(label);
 }
 
 /** 词库：选词填空的候选词，点击把**选项字母**填入当前小题（考试就是填字母）。 */
@@ -41,10 +51,10 @@ export function WordBank({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-medium text-muted">词库</span>
-        <span className="text-[10.5px] text-faint">点字母填入当前空</span>
+        <span className="text-[calc(11px*var(--fs))] font-medium text-muted">词库</span>
+        <span className="text-[calc(10.5px*var(--fs))] text-faint">点字母填入当前空</span>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1.5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-1.5">
         {options.map((option, index) => {
           const text = option.content.blocks
             .map((block) => (block.kind === "paragraph" || block.kind === "quote" ? block.text : ""))
@@ -56,9 +66,9 @@ export function WordBank({
               type="button"
               onClick={() => onPick(letter)}
               title={`把选项 ${letter}（${text}）填入当前空`}
-              className="group/chip flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-line bg-white/4 px-1.5 text-left text-[11.5px] text-muted transition hover:border-accent/40 hover:bg-accent/10 hover:text-accent"
+              className="group/chip flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface-1 px-1.5 text-left text-[calc(11.5px*var(--fs))] text-muted transition hover:border-accent/40 hover:bg-accent/10 hover:text-accent"
             >
-              <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md bg-white/8 text-[10.5px] text-body/80 transition group-hover/chip:bg-accent/25 group-hover/chip:text-accent">
+              <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md bg-surface-2 text-[calc(10.5px*var(--fs))] text-body/80 transition group-hover/chip:bg-accent/25 group-hover/chip:text-accent">
                 {letter}
               </span>
               <span className="truncate">{text}</span>
@@ -84,7 +94,7 @@ export function QuestionChips({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-[11px] font-medium text-muted">小题</span>
+      <span className="mr-1 text-[calc(11px*var(--fs))] font-medium text-muted">小题</span>
       {items.map((item) => {
         const active = item.index === current;
         return (
@@ -92,10 +102,10 @@ export function QuestionChips({
             key={item.index}
             type="button"
             onClick={() => onPick(item.index)}
-            className={`relative h-7 min-w-7 rounded-lg border px-2 text-[12px] transition ${
+            className={`relative h-7 min-w-7 rounded-lg border px-2 text-[calc(12px*var(--fs))] transition ${
               active
                 ? "border-accent/50 bg-accent/15 text-accent"
-                : "border-line bg-white/4 text-muted hover:border-line-strong hover:text-body"
+                : "border-line bg-surface-1 text-muted hover:border-line-strong hover:text-body"
             }`}
             title={`第 ${item.label} 题${answered.has(item.index) ? "（已答）" : ""}`}
           >
@@ -165,21 +175,21 @@ function ChoiceAnswer({
               className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
                 active
                   ? "border-accent/50 bg-accent/12 text-accent"
-                  : "border-line bg-white/3 text-body/85 hover:border-line-strong hover:bg-white/6"
+                  : "border-line bg-surface-1 text-body/85 hover:border-line-strong hover:bg-surface-2"
               }`}
             >
               <span
-                className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[11px] ${
+                className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11px*var(--fs))] ${
                   active
                     ? multiple
                       ? "border-accent/60 bg-accent/25 text-accent"
-                      : "border-accent/60 bg-accent text-[#04120b]"
+                      : "border-accent/60 bg-accent text-on-accent"
                     : "border-line text-faint"
                 }`}
               >
                 {option.id || optionLetter(index)}
               </span>
-              <span className="truncate text-[12.5px]">{texts[index] || "选项"}</span>
+              <span className="truncate text-[calc(12.5px*var(--fs))]">{texts[index] || "选项"}</span>
             </button>
           );
         })}
@@ -199,21 +209,21 @@ function ChoiceAnswer({
             className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
               active
                 ? "border-accent/50 bg-accent/10"
-                : "border-line bg-white/3 hover:border-line-strong hover:bg-white/6"
+                : "border-line bg-surface-1 hover:border-line-strong hover:bg-surface-2"
             }`}
           >
             <span
-              className={`mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[11px] ${
+              className={`mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11px*var(--fs))] ${
                 active
                   ? multiple
                     ? "border-accent/60 bg-accent/25 text-accent"
-                    : "border-accent/60 bg-accent text-[#04120b]"
+                    : "border-accent/60 bg-accent text-on-accent"
                   : "border-line text-faint"
               }`}
             >
               {option.id || optionLetter(index)}
             </span>
-            <span className="flex-1 text-[13.5px] leading-relaxed text-body/90">
+            <span className="flex-1 text-[calc(13.5px*var(--fs))] leading-relaxed text-body/90">
               <ContentBlocks content={option.content} />
             </span>
           </button>
@@ -243,10 +253,10 @@ function JudgeAnswer({
             key={String(item.value)}
             type="button"
             onClick={() => onChange({ kind: "judge", value: item.value })}
-            className={`flex-1 rounded-xl border px-3 py-2.5 text-[13px] transition ${
+            className={`flex-1 rounded-xl border px-3 py-2.5 text-[calc(13px*var(--fs))] transition ${
               active
                 ? "border-accent/50 bg-accent/12 text-accent"
-                : "border-line bg-white/3 text-muted hover:border-line-strong hover:text-body"
+                : "border-line bg-surface-1 text-muted hover:border-line-strong hover:text-body"
             }`}
           >
             {item.label}
@@ -281,7 +291,7 @@ function FillBlankAnswer({
             onChange({ kind: "text", text: next.join("\n") });
           }}
           placeholder={withBank ? "填写选项字母（如 B）" : "填写答案（自动判分对大小写和首尾空白不敏感）"}
-          className="w-full rounded-lg border border-line bg-black/30 px-3 py-2.5 text-[13.5px] tracking-wide text-body outline-none transition placeholder:text-faint focus:border-accent/50 focus:ring-2 focus:ring-accent/12"
+          className="w-full rounded-lg border border-line bg-field px-3 py-2.5 text-[calc(13.5px*var(--fs))] tracking-wide text-body outline-none transition placeholder:text-faint focus:border-accent/50 focus:ring-2 focus:ring-accent/12"
         />
       ))}
     </div>
@@ -307,9 +317,9 @@ function TextAnswer({
         onChange={(event) => onChange({ kind: "text", text: event.target.value })}
         rows={question.type === "essay" ? 12 : 6}
         placeholder={question.type === "essay" ? "在这里写下你的答案…（交卷后由 AI 批改）" : "写出关键要点…"}
-        className="w-full resize-y rounded-xl border border-line bg-black/30 px-3.5 py-3 text-[13.5px] leading-[1.8] text-body outline-none transition placeholder:text-faint focus:border-accent/50 focus:ring-2 focus:ring-accent/12"
+        className="w-full resize-y rounded-xl border border-line bg-field px-3.5 py-3 text-[calc(13.5px*var(--fs))] leading-[1.8] text-body outline-none transition placeholder:text-faint focus:border-accent/50 focus:ring-2 focus:ring-accent/12"
       />
-      <div className="flex items-center justify-between text-[11px] text-faint">
+      <div className="flex items-center justify-between text-[calc(11px*var(--fs))] text-faint">
         <span>交卷后按评分要点批改</span>
         <span>
           {words} 词{question.type === "essay" ? ` · 建议 ≥ ${target}` : ""}
@@ -346,14 +356,14 @@ export function QuestionCard({
       onFocusCapture={onFocus}
       onPointerDown={onFocus}
       className={`scroll-mt-2 rounded-2xl border p-4 transition ${
-        current ? "border-accent/35 bg-accent/6" : "border-line bg-white/[0.025]"
+        current ? "border-accent/35 bg-accent/6" : "border-line bg-surface-1"
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13px] font-medium text-body">第 {questionNumber(question, index)} 题</span>
+        <span className="text-[calc(13px*var(--fs))] font-medium text-body">第 {questionNumber(question, index)} 题</span>
         <Badge>{QUESTION_TYPE_LABEL[question.type]}</Badge>
-        <span className="text-[11px] text-faint">{DIFFICULTY_LABEL[question.difficulty]}</span>
-        <span className="text-[11px] text-faint">{question.score} 分</span>
+        <span className="text-[calc(11px*var(--fs))] text-faint">{DIFFICULTY_LABEL[question.difficulty]}</span>
+        <span className="text-[calc(11px*var(--fs))] text-faint">{question.score} 分</span>
         {answered ? <Badge tone="success">已答</Badge> : null}
       </div>
 

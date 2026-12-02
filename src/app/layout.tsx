@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { StoreProvider } from "@/lib/state";
 import { AppShell } from "@/components/app-shell";
+import { PREFS_BOOT_SCRIPT } from "@/lib/ui-prefs";
 
 export const metadata: Metadata = {
   title: "TsukuQuiz · 刷题",
@@ -14,7 +15,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" data-theme="dark" data-fs="md">
+      <head>
+        {/* 首屏防闪：按本地偏好先套主题与字号 */}
+        <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT_SCRIPT }} />
+      </head>
       <body>
         <StoreProvider>
           <AppShell>{children}</AppShell>

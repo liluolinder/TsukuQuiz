@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { ContentBlocks } from "@/components/content";
 import { QuestionNavigator } from "@/components/navigator";
-import { QuestionCard, QuestionChips, WordBank, questionNumber } from "@/components/quiz";
+import { QuestionCard, QuestionChips, WordBank, isNumericLabel, questionNumber } from "@/components/quiz";
 import { Badge, Button, EmptyState, ProgressBar } from "@/components/ui";
 import { gradeObjective } from "@/lib/grading";
 import { useStore } from "@/lib/state";
@@ -296,7 +296,7 @@ export default function QuizPage() {
 
   if (!ready || !paper) {
     return (
-      <div className="px-7 py-6 text-[13px] text-faint">
+      <div className="px-7 py-6 text-[calc(13px*var(--fs))] text-faint">
         {ready ? "找不到这份试卷" : "正在读取试卷…"}
       </div>
     );
@@ -309,7 +309,7 @@ export default function QuizPage() {
           title="正在准备作答…"
           hint="如果一直停在这里，回到详情页重新开始一次。"
           action={
-            <Link href={`/papers/${encodeURIComponent(paper.meta.id)}`} className="text-[13px] text-accent">
+            <Link href={`/papers/${encodeURIComponent(paper.meta.id)}`} className="text-[calc(13px*var(--fs))] text-accent">
               返回详情
             </Link>
           }
@@ -326,23 +326,25 @@ export default function QuizPage() {
     <header className="flex items-center gap-3 border-b border-line px-5 py-2.5">
       <Link
         href={`/papers/${encodeURIComponent(paper.meta.id)}`}
-        className="rounded-lg border border-line px-2.5 py-1 text-[12px] text-muted transition hover:bg-white/5 hover:text-body"
+        className="rounded-lg border border-line px-2.5 py-1 text-[calc(12px*var(--fs))] text-muted transition hover:bg-surface-1 hover:text-body"
       >
         ← 返回
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span className="text-[13px] font-medium text-body">
-            第 {questionNumber(question, index)} 题
+          <span className="text-[calc(13px*var(--fs))] font-medium text-body">
+            {isNumericLabel(questionNumber(question, index))
+              ? `第 ${questionNumber(question, index)} 题`
+              : questionNumber(question, index)}
           </span>
-          <span className="text-[11px] text-faint">· 共 {total} 题 · 已答 {answeredCount} 题</span>
+          <span className="text-[calc(11px*var(--fs))] text-faint">· 共 {total} 题 · 已答 {answeredCount} 题</span>
           {flagged ? <Badge tone="warning">已标记</Badge> : null}
-          <span className="ml-auto truncate text-[11px] text-faint">{paper.meta.title}</span>
+          <span className="ml-auto truncate text-[calc(11px*var(--fs))] text-faint">{paper.meta.title}</span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setNavOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-line bg-white/4 px-2.5 py-1 text-[11.5px] text-muted transition hover:border-line-strong hover:bg-white/6 hover:text-body"
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-surface-1 px-2.5 py-1 text-[calc(11.5px*var(--fs))] text-muted transition hover:border-line-strong hover:bg-surface-2 hover:text-body"
               title="打开题目导航"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -379,7 +381,7 @@ export default function QuizPage() {
       <Button kind="ghost" size="sm" onClick={clearCurrent}>
         清空本题
       </Button>
-      {notice ? <span className="text-[11px] text-warning">{notice}</span> : null}
+      {notice ? <span className="text-[calc(11px*var(--fs))] text-warning">{notice}</span> : null}
       <div className="ml-auto flex items-center gap-2">
         <Button kind="ghost" size="sm" onClick={jumpToUnanswered}>
           跳到未答
@@ -408,10 +410,10 @@ export default function QuizPage() {
         type="button"
         aria-label="继续作答"
         onClick={() => setConfirmSubmit(false)}
-        className="absolute inset-x-0 bottom-[56px] top-0 cursor-default bg-black/40 backdrop-blur-[1px]"
+        className="absolute inset-x-0 bottom-[56px] top-0 cursor-default bg-scrim backdrop-blur-[1px]"
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-[66px] flex justify-center px-4">
-        <div className="pointer-events-auto flex w-full max-w-xl items-start gap-3 rounded-xl border border-warning/35 bg-panel-2/95 px-4 py-3 shadow-[0_26px_60px_-26px_rgba(0,0,0,.95)] backdrop-blur">
+        <div className="pointer-events-auto flex w-full max-w-xl items-start gap-3 rounded-xl border border-warning/35 bg-panel-2/95 px-4 py-3 shadow-[var(--shadow-strong)] backdrop-blur">
           <span className="mt-[2px] grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-warning/30 bg-warning/12 text-warning">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M12 9v5M12 17h.01" />
@@ -419,8 +421,8 @@ export default function QuizPage() {
             </svg>
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium text-warning">还有 {unanswered} 题未作答</div>
-            <div className="mt-1 text-[11.5px] text-faint">
+            <div className="text-[calc(13px*var(--fs))] font-medium text-warning">还有 {unanswered} 题未作答</div>
+            <div className="mt-1 text-[calc(11.5px*var(--fs))] text-faint">
               可以先补完再交卷；直接交卷时未作答的题按 0 分计。
             </div>
           </div>
@@ -448,12 +450,12 @@ export default function QuizPage() {
               style={{ flex: `0 0 ${split * 100}%` }}
             >
               <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-                <span className="truncate text-[12.5px] font-medium text-body">
+                <span className="truncate text-[calc(12.5px*var(--fs))] font-medium text-body">
                   {material.title || "阅读材料"}
                 </span>
               </div>
               <div ref={materialRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-                <div className="rounded-2xl border border-line bg-black/25 p-3">
+                <div className="rounded-2xl border border-line bg-surface-2 p-3">
                   <ContentBlocks content={material.content} boxed />
                 </div>
               </div>
@@ -463,7 +465,7 @@ export default function QuizPage() {
               onPointerDown={beginSplitDrag}
               onDoubleClick={() => setSplit(0.7)}
               title="拖动调整左右宽度（双击恢复 材料 70% / 题目 30%）"
-              className="group relative w-[7px] shrink-0 cursor-col-resize select-none border-x border-transparent bg-black/20 transition hover:bg-accent/10"
+              className="group relative w-[7px] shrink-0 cursor-col-resize select-none border-x border-transparent bg-surface-2 transition hover:bg-accent/10"
             >
               <span className="absolute left-1/2 top-1/2 h-10 w-px -translate-x-1/2 -translate-y-1/2 bg-line-strong transition group-hover:bg-accent/70" />
             </div>
@@ -473,11 +475,11 @@ export default function QuizPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="accent">材料题 · 共 {siblings.length} 小题</Badge>
                   {chipItems.length > 0 ? (
-                    <span className="text-[11px] text-faint">
+                    <span className="text-[calc(11px*var(--fs))] text-faint">
                       第 {chipItems[0].label}–{chipItems[chipItems.length - 1].label} 题
                     </span>
                   ) : null}
-                  <span className="ml-auto text-[11px] text-faint">点题号跳转</span>
+                  <span className="ml-auto text-[calc(11px*var(--fs))] text-faint">点题号跳转</span>
                 </div>
                 <QuestionChips
                   items={chipItems}
@@ -524,7 +526,7 @@ export default function QuizPage() {
                 onAnswer={(value) => setAnswer(question.id, value)}
                 onFocus={() => undefined}
               />
-              <p className="text-[11px] text-faint">
+              <p className="text-[calc(11px*var(--fs))] text-faint">
                 提示：主观题（简答/论述）交卷后由配置好的模型服务批改；未配置时按评分要点做关键词降级批改。
               </p>
             </div>

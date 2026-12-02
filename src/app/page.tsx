@@ -22,7 +22,7 @@ function PaperCard({ paper }: { paper: Paper }) {
     <article className="card group flex flex-col gap-3 p-4 transition hover:border-line-strong">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-[15px] font-medium text-body">{paper.meta.title}</h3>
+          <h3 className="truncate text-[calc(15px*var(--fs))] font-medium text-body">{paper.meta.title}</h3>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {paper.meta.subject ? <Badge tone="accent">{paper.meta.subject}</Badge> : null}
             <Badge>{total} 题</Badge>
@@ -34,21 +34,21 @@ function PaperCard({ paper }: { paper: Paper }) {
         </div>
         {summary ? (
           <div className="shrink-0 text-right">
-            <div className="text-[20px] font-semibold leading-none text-accent">
+            <div className="text-[calc(20px*var(--fs))] font-semibold leading-none text-accent">
               {Math.round(summary.score * 10) / 10}
             </div>
-            <div className="mt-0.5 text-[10px] text-faint">上次得分</div>
+            <div className="mt-0.5 text-[calc(10px*var(--fs))] text-faint">上次得分</div>
           </div>
         ) : null}
       </div>
 
       {paper.meta.description ? (
-        <p className="line-clamp-2 text-[12.5px] leading-relaxed text-faint">{paper.meta.description}</p>
+        <p className="line-clamp-2 text-[calc(12.5px*var(--fs))] leading-relaxed text-faint">{paper.meta.description}</p>
       ) : null}
 
       {open ? (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-[11px] text-faint">
+          <div className="flex items-center justify-between text-[calc(11px*var(--fs))] text-faint">
             <span>继续上次 · 已答 {answered} / {total}</span>
             <span>{Math.round((answered / Math.max(1, total)) * 100)}%</span>
           </div>
@@ -59,13 +59,13 @@ function PaperCard({ paper }: { paper: Paper }) {
       <div className="mt-auto flex items-center gap-2 pt-1">
         <Link
           href={`/papers/${encodeURIComponent(paper.meta.id)}`}
-          className="inline-flex items-center gap-1.5 rounded-[10px] border border-transparent bg-accent px-3.5 py-2 text-[13px] font-medium text-[#04120b] transition hover:bg-[#93ecb9]"
+          className="inline-flex items-center gap-1.5 rounded-[10px] border border-transparent bg-accent px-3.5 py-2 text-[calc(13px*var(--fs))] font-medium text-on-accent transition hover:bg-[#93ecb9]"
         >
           {open ? "继续做题" : summary ? "再做一次" : "开始做题"}
         </Link>
         <Link
           href={`/papers/${encodeURIComponent(paper.meta.id)}`}
-          className="rounded-[10px] border border-line px-3 py-2 text-[12.5px] text-muted transition hover:bg-white/5 hover:text-body"
+          className="rounded-[10px] border border-line px-3 py-2 text-[calc(12.5px*var(--fs))] text-muted transition hover:bg-surface-1 hover:text-body"
         >
           详情
         </Link>
@@ -127,8 +127,8 @@ export default function LibraryPage() {
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-7 py-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-body">题库</h1>
-          <p className="mt-1 text-[13px] text-faint">
+          <h1 className="text-[calc(22px*var(--fs))] font-semibold tracking-tight text-body">题库</h1>
+          <p className="mt-1 text-[calc(13px*var(--fs))] text-faint">
             {ready
               ? `${stats.papers} 份试卷 · ${stats.attempts} 次批改记录 · 数据保存在本机浏览器`
               : "正在读取本地题库…"}
@@ -151,7 +151,7 @@ export default function LibraryPage() {
 
       {notice ? (
         <div
-          className={`card flex items-start gap-2 border px-3.5 py-2.5 text-[12.5px] ${
+          className={`card flex items-start gap-2 border px-3.5 py-2.5 text-[calc(12.5px*var(--fs))] ${
             notice.tone === "ok"
               ? "border-accent/25 bg-accent/8 text-accent"
               : "border-danger/25 bg-danger/8 text-danger"

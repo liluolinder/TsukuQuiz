@@ -61,7 +61,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
 
   const seedSamples = useCallback(async () => {
-    const seeded = await flag("seeded-samples");
+    const seeded = await flag("seeded-samples-v2");
     if (seeded) return;
     for (const file of SAMPLE_FILES) {
       try {
@@ -76,7 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // 示例缺失不影响主流程
       }
     }
-    await setFlag("seeded-samples", true);
+    await setFlag("seeded-samples-v2", true);
   }, []);
 
   useEffect(() => {
