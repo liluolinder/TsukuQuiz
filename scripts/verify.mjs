@@ -1,0 +1,287 @@
+import fs from "node:fs";
+import path from "node:path";
+import puppeteer from "puppeteer-core";
+
+const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const BASE = "http://127.0.0.1:3100";
+const OUT = "C:\\Project\\Web\\TsukuQuiz\\.scratch\\shots";
+const TMP = "C:\\Project\\Web\\TsukuQuiz\\.scratch\\tmp";
+
+fs.mkdirSync(OUT, { recursive: true });
+fs.mkdirSync(TMP, { recursive: true });
+
+const failures = [];
+const check = (label, ok, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? ` · ${detail}` : ""}`);
+  if (!ok) failures.push(label);
+};
+
+const noExplainPaper = {
+  format: "tsukuquiz.paper",
+  version: 1,
+  meta: {
+    id: "paper-no-explain",
+    title: "测试卷 · 无解析",
+    subject: "测试",
+    description: "验证 AI 批改与 AI 补解析的最小试卷",
+    author: "verify.mjs",
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    tags: ["测试"],
+  },
+  outline: { id: "root", title: "测试", children: [] },
+  materials: [],
+  questions: [
+    {
+      id: "n1",
+      type: "single_choice",
+      stem: { blocks: [{ kind: "paragraph", text: "2 + 2 = ?" }] },
+      materialId: "",
+      options: [
+        { id: "A", content: { blocks: [{ kind: "paragraph", text: "3" }] } },
+        { id: "B", content: { blocks: [{ kind: "paragraph", text: "4" }] } },
+      ],
+      blanks: [],
+      reference: { choiceIds: ["B"], judge: null, text: "", rubric: [], explanation: "" },
+      outlineId: "root",
+      tags: [],
+      difficulty: "easy",
+      score: 5,
+      source: "",
+    },
+    {
+      id: "n2",
+      type: "essay",
+      stem: { blocks: [{ kind: "paragraph", text: "用一句话说明测试的目的。" }] },
+      materialId: "",
+      options: [],
+      blanks: [],
+      reference: {
+        choiceIds: [],
+        judge: null,
+        text: "参考答案：验证 AI 批改链路。",
+        rubric: ["点明验证目的", "语句完整"],
+        explanation: "",
+      },
+      outlineId: "root",
+      tags: [],
+      difficulty: "medium",
+      score: 10,
+      source: "",
+    },
+  ],
+};
+const paperPath = path.join(TMP, "no-explain.tsq");
+fs.writeFileSync(paperPath, JSON.stringify(noExplainPaper, null, 2), "utf8");
+
+const browser = await puppeteer.launch({
+  executablePath: EDGE,
+  headless: true,
+  args: ["--no-first-run", "--no-default-browser-check", "--disable-gpu"],
+  defaultViewport: { width: 1600, height: 1000, deviceScaleFactor: 1 },
+});
+const page = await browser.newPage();
+const errors = [];
+page.on("console", (message) => {
+  if (message.type() === "error") errors.push(message.text());
+});
+page.on("pageerror", (error) => errors.push(error.message));
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const shot = async (name) => {
+  await wait(400);
+  await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+  console.log("shot:", name);
+};
+const clickText = async (label) => {
+  const handle = await page.evaluateHandle(
+    (text) =>
+      Array.from(document.querySelectorAll("button")).find(
+        (node) => (node.textContent ?? "").trim() === text,
+      ) ?? null,
+    label,
+  );
+  const element = handle.asElement();
+  if (!element) return false;
+  await element.click();
+  return true;
+};
+
+// ---------- 1) 题库
+await page.goto(BASE, { waitUntil: "networkidle2" });
+await page.waitForFunction(() => document.body.innerText.includes("英语六级"), { timeout: 20000 });
+await shot("01-library");
+
+// ---------- 2) 配置 mock 模型服务
+await page.evaluate(async () => {
+  const settings = {
+    aiEnabled: true,
+    activeProviderId: "mock",
+    activeModel: "mock-1",
+    temperature: 0.2,
+    maxTokens: 1024,
+    timeoutSeconds: 60,
+    providers: [
+      {
+        id: "mock",
+        displayName: "Mock 模型",
+        protocol: "openai",
+        baseUrl: "http://127.0.0.1:3210/v1",
+        apiKey: "",
+        models: ["mock-1"],
+      },
+    ],
+  };
+  await new Promise((resolve, reject) => {
+    const open = indexedDB.open("tsukuquiz", 1);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("meta", "readwrite");
+      tx.objectStore("meta").put({ key: "settings", value: settings });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+    open.onerror = () => reject(open.error);
+  });
+});
+
+// ---------- 3) 材料题整组 + 词库填字母
+await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await page.waitForSelector('button[title^="把选项"]', { timeout: 20000 });
+const chipCount = await page.$$eval('button[title^="把选项"]', (nodes) => nodes.length);
+check("词库渲染 15 个词条", chipCount === 15, `found=${chipCount}`);
+await shot("02-quiz-group");
+
+const chip = await page.$('button[title="把选项 A 填入当前空"]');
+await chip?.click();
+await wait(300);
+const firstInput = await page.$eval('input[placeholder^="填写选项字母"]', (node) => node.value);
+check("点词条填入选项字母", firstInput === "A", `value=${firstInput}`);
+await shot("03-wordbank-letter");
+
+// ---------- 4) 段落匹配：网格选项 + 选 E（从第 26 题点 10 次"下一题"到第 36 题）
+for (let step = 0; step < 10; step += 1) {
+  await clickText("下一题");
+  await wait(140);
+}
+await wait(500);
+const headerText = await page.evaluate(() => document.querySelector("header")?.innerText ?? "");
+check("切到第 36 题（段落匹配组）", headerText.includes("第 36 题"), headerText.replace(/\s+/g, " "));
+const gridVisible = await page.evaluate(() =>
+  Array.from(document.querySelectorAll("button")).some(
+    (node) => (node.textContent ?? "").includes("E 段"),
+  ),
+);
+check("段落匹配选项渲染（E 段，网格）", gridVisible);
+const optionE = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("button")).find((node) =>
+      (node.textContent ?? "").trim().endsWith("E 段"),
+    ) ?? null,
+);
+await optionE.asElement()?.click();
+await wait(250);
+await shot("04-matching-grid");
+
+// ---------- 5) 交卷 → 结果（自动判分 + mock AI 批改）
+await clickText("交卷");
+await wait(500);
+await clickText("确定交卷");
+await page.waitForFunction(() => location.pathname.endsWith("/result"), { timeout: 20000 });
+await wait(1500);
+await shot("05-result");
+
+const summaryText = await page.evaluate(() => document.body.innerText);
+check("段落匹配题自动判分命中 2/2", summaryText.includes("2 / 2"), "");
+
+// 展开论述题看 AI 反馈
+const essayRow = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("article button")).find((node) =>
+      (node.textContent ?? "").includes("论述题"),
+    ) ?? null,
+);
+await essayRow.asElement()?.click();
+await wait(400);
+const afterExpand = await page.evaluate(() => document.body.innerText);
+check("AI 批改反馈写入结果页", afterExpand.includes("mock 批改"), "found mock feedback");
+await shot("06-result-expanded");
+
+// 再展开第一道填空题，检查标准答案收敛
+const blankRow = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("article button")).find((node) =>
+      (node.textContent ?? "").includes("填空题"),
+    ) ?? null,
+);
+await blankRow.asElement()?.click();
+await wait(400);
+const blankText = await page.evaluate(() => document.body.innerText);
+check("标准答案收敛成 B（buffer）", blankText.includes("B（buffer）"), "");
+await shot("06b-result-blank");
+
+// ---------- 6) 导入无解析试卷 → AI 批改 + AI 补解析
+await page.goto(BASE, { waitUntil: "networkidle2" });
+const input = await page.$('input[type="file"]');
+await input?.uploadFile(paperPath);
+await wait(900);
+const libraryText = await page.evaluate(() => document.body.innerText);
+check("导入 .tsq 成功", libraryText.includes("测试卷 · 无解析"), "");
+await shot("07-library-imported");
+
+await page.goto(`${BASE}/papers/paper-no-explain/quiz`, { waitUntil: "networkidle2" });
+await page.waitForSelector("textarea", { timeout: 20000 }).catch(() => {});
+const optionB = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("button")).find((node) =>
+      (node.textContent ?? "").trim().endsWith("4"),
+    ) ?? null,
+);
+await optionB.asElement()?.click();
+const textarea = await page.$("textarea");
+await textarea?.click();
+await page.type("textarea", "本卷用于验证 AI 批改与解析链路是否打通。").catch(() => {});
+await wait(400);
+await clickText("交卷");
+await wait(600);
+await clickText("确定交卷");
+await page.waitForFunction(() => location.pathname.endsWith("/result"), { timeout: 20000 });
+await wait(1500);
+const testRow = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("article button")).find((node) =>
+      (node.textContent ?? "").includes("论述题"),
+    ) ?? null,
+);
+await testRow.asElement()?.click();
+await wait(400);
+const testResultText = await page.evaluate(() => document.body.innerText);
+check("新试卷 AI 批改主观题", testResultText.includes("mock 批改"), "");
+await shot("08-import-result");
+
+// 展开选择题 → 让 AI 写解析
+const firstRow = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("article button")).find((node) =>
+      (node.textContent ?? "").includes("单选题"),
+    ) ?? null,
+);
+await firstRow.asElement()?.click();
+await wait(400);
+const explainClicked = await clickText("让 AI 写解析");
+check("无解析题目出现「让 AI 写解析」", explainClicked);
+await wait(1200);
+const explainedText = await page.evaluate(() => document.body.innerText);
+check("AI 解析写入结果页", explainedText.includes("mock 解析"), "");
+await shot("09-ai-explanation");
+
+// ---------- 7) 设置页
+await page.goto(`${BASE}/settings`, { waitUntil: "networkidle2" });
+await shot("10-settings");
+const settingsText = await page.evaluate(() => document.body.innerText);
+check("设置页读到已配置服务", settingsText.includes("Mock 模型"), "");
+
+check("无控制台错误", errors.length === 0, errors.slice(0, 3).join(" | "));
+console.log(failures.length === 0 ? "ALL CHECKS PASSED" : `FAILURES: ${failures.join(", ")}`);
+await browser.close();
+process.exit(failures.length === 0 ? 0 : 1);

@@ -1,0 +1,474 @@
+{
+  "format": "tsukuquiz.paper",
+  "version": 1,
+  "meta": {
+    "id": "cet6-2016-12-reading-passage-one",
+    "title": "英语阅读理解示例 · 六级真题 Passage One",
+    "subject": "英语",
+    "description": "材料题结构示例：一段英文原文 + 5 道单选题；含标准答案与中文解析，可完整体验「材料 → 小题 → 交卷 → 自动判分 → 解析」流程。",
+    "author": "TsukuQuiz 示例",
+    "createdAt": 1794472474998,
+    "updatedAt": 1794472474998,
+    "tags": [
+      "英语",
+      "阅读理解",
+      "六级",
+      "真题"
+    ]
+  },
+  "outline": {
+    "id": "root",
+    "title": "英语六级 · 阅读理解",
+    "children": [
+      {
+        "id": "rc-c1",
+        "title": "Part III Reading Comprehension",
+        "children": [
+          {
+            "id": "rc-c1-s1",
+            "title": "Section C · Passage One",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "materials": [
+    {
+      "id": "m1",
+      "title": "Passage One（2016 年 12 月六级真题 · Section C）",
+      "content": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "The Paris climate agreement finalised in December last year heralded a new era for climate action. For the first time, the world's nations agreed to keep global warming well below 2℃."
+          },
+          {
+            "kind": "paragraph",
+            "text": "This is vital for climate-vulnerable nations. Fewer than 4% of countries are responsible for more than half of the world's greenhouse gas emissions. In a study published in Nature Scientific Reports, we reveal just how deep this injustice runs."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Developed nations such as Australia, the United States, Canada, and European countries are essentially climate \"free-riders\": causing the majority of the problems through high greenhouse gas emissions, while incurring few of the costs such as climate change's impact on food and water. In other words, a few countries are benefiting enormously from the consumption of fossil fuels, while at the same time contributing disproportionately to the global burden of climate change."
+          },
+          {
+            "kind": "paragraph",
+            "text": "On the flip side, there are many \"forced riders\", who are suffering from the climate change impacts despite having scarcely contributed to the problem. Many of the world's most climate vulnerable countries, the majority of which are African or small island states, produce a very small quantity of emissions. This is much like a non-smoker getting cancer from second-hand smoke, while the heavy smoker is fortunate enough to smoke in good health."
+          },
+          {
+            "kind": "paragraph",
+            "text": "The Paris agreement has been widely hailed as a positive step forward in addressing climate change for all, although the details on addressing \"climate justice\" can be best described as sketchy."
+          },
+          {
+            "kind": "paragraph",
+            "text": "The goal of keeping global temperature rise \"well below\" 2℃ is commendable but the emissions-reduction pledges submitted by countries leading up to the Paris talks are very unlikely to deliver on this."
+          },
+          {
+            "kind": "paragraph",
+            "text": "More than $100 billion in funding has been put on the table for supporting developing nations to reduce emissions. However, the agreement specifies that there is no formal distinction between developed and developing nations in their responsibility to cut emissions, effectively ignoring historical emissions. There is also very little detail on who will provide the funds or, importantly, who is responsible for their provision. Securing these funds, and establishing who is responsible for raising them will also be vital for the future of climate-vulnerable countries."
+          },
+          {
+            "kind": "paragraph",
+            "text": "The most climate-vulnerable countries in the world have contributed very little to creating the global disease from which they now suffer the most. There must urgently be a meaningful mobilisation of the policies outlined in the agreement if we are to achieve national emissions reductions while helping the most vulnerable countries adapt to climate change."
+          },
+          {
+            "kind": "paragraph",
+            "text": "And it is clearly up to the current generation of leaders from high-emitting nations to decide whether they want to be remembered as climate change tyrants or pioneers."
+          }
+        ]
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "kind": "single_choice",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "46. The author is critical of the Paris climate agreement because______."
+          }
+        ]
+      },
+      "materialId": "m1",
+      "options": [
+        {
+          "id": "A",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "it is unfair to those climate-vulnerable nations"
+              }
+            ]
+          }
+        },
+        {
+          "id": "B",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "it aims to keep temperature rise below 2℃ only"
+              }
+            ]
+          }
+        },
+        {
+          "id": "C",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "it is beneficial to only fewer than 4% of countries"
+              }
+            ]
+          }
+        },
+        {
+          "id": "D",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "it burdens developed countries with the sole responsibility"
+              }
+            ]
+          }
+        }
+      ],
+      "blanks": [],
+      "reference": {
+        "choiceIds": [
+          "A"
+        ],
+        "judge": null,
+        "text": "",
+        "rubric": [],
+        "explanation": "文章指出协议在「气候正义」上流于空泛（details … can be best described as sketchy），且未正式区分发达国家与发展中国家的减排责任、忽略历史排放，对气候脆弱国家不公，因此 A 正确。B 只说控温目标，不是作者批评的核心；C 偷换概念（4% 指排放占比）；D 与原文相反。"
+      },
+      "outlineId": "rc-c1-s1",
+      "tags": [
+        "阅读理解",
+        "英语六级",
+        "真题"
+      ],
+      "difficulty": "medium",
+      "score": 10.0,
+      "source": "英语六级 2016 年 12 月第 1 套 · Reading Comprehension Section C"
+    },
+    {
+      "id": "q2",
+      "kind": "single_choice",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "47. Why does the author call some developed countries climate \"free-riders\"?"
+          }
+        ]
+      },
+      "materialId": "m1",
+      "options": [
+        {
+          "id": "A",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They needn't worry about the food and water they consume."
+              }
+            ]
+          }
+        },
+        {
+          "id": "B",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They are better able to cope with the global climate change."
+              }
+            ]
+          }
+        },
+        {
+          "id": "C",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They hardly pay anything for the problems they have caused."
+              }
+            ]
+          }
+        },
+        {
+          "id": "D",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They are free from the greenhouse effects affecting \"forced riders\"."
+              }
+            ]
+          }
+        }
+      ],
+      "blanks": [],
+      "reference": {
+        "choiceIds": [
+          "C"
+        ],
+        "judge": null,
+        "text": "",
+        "rubric": [],
+        "explanation": "free-riders 指「搭便车者」：发达国家造成大部分排放，却几乎不承担气候变化对粮食与水源等造成的代价（incurring few of the costs），故选 C。"
+      },
+      "outlineId": "rc-c1-s1",
+      "tags": [
+        "阅读理解",
+        "英语六级",
+        "真题"
+      ],
+      "difficulty": "medium",
+      "score": 10.0,
+      "source": "英语六级 2016 年 12 月第 1 套 · Reading Comprehension Section C"
+    },
+    {
+      "id": "q3",
+      "kind": "single_choice",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "48. Why does the author compare the \"forced riders\" to second-hand smokers?"
+          }
+        ]
+      },
+      "materialId": "m1",
+      "options": [
+        {
+          "id": "A",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They have little responsibility for public health problems."
+              }
+            ]
+          }
+        },
+        {
+          "id": "B",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They are vulnerable to unhealthy environmental conditions."
+              }
+            ]
+          }
+        },
+        {
+          "id": "C",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They have to bear consequences they are not responsible for."
+              }
+            ]
+          }
+        },
+        {
+          "id": "D",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "They are unaware of the potential risks they are confronting."
+              }
+            ]
+          }
+        }
+      ],
+      "blanks": [],
+      "reference": {
+        "choiceIds": [
+          "C"
+        ],
+        "judge": null,
+        "text": "",
+        "rubric": [],
+        "explanation": "被迫承受者几乎没排放，却承受气候变化后果，正像不吸烟者因二手烟患癌——承担了不是自己造成的后果，故选 C。B 只说易受影响，没点出「不公平承担」这层对比。"
+      },
+      "outlineId": "rc-c1-s1",
+      "tags": [
+        "阅读理解",
+        "英语六级",
+        "真题"
+      ],
+      "difficulty": "medium",
+      "score": 10.0,
+      "source": "英语六级 2016 年 12 月第 1 套 · Reading Comprehension Section C"
+    },
+    {
+      "id": "q4",
+      "kind": "single_choice",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "49. What does the author say about the $100 billion funding?"
+          }
+        ]
+      },
+      "materialId": "m1",
+      "options": [
+        {
+          "id": "A",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "It will motivate all nations to reduce carbon emissions."
+              }
+            ]
+          }
+        },
+        {
+          "id": "B",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "There is no final agreement on where it will come from."
+              }
+            ]
+          }
+        },
+        {
+          "id": "C",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "There is no clarification of how the money will be spent."
+              }
+            ]
+          }
+        },
+        {
+          "id": "D",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "It will effectively reduce greenhouse emissions worldwide."
+              }
+            ]
+          }
+        }
+      ],
+      "blanks": [],
+      "reference": {
+        "choiceIds": [
+          "B"
+        ],
+        "judge": null,
+        "text": "",
+        "rubric": [],
+        "explanation": "原文说资金「由谁提供、谁负责筹集」几乎没细节（very little detail on who will provide the funds … who is responsible for their provision），即来源未定，故选 B。"
+      },
+      "outlineId": "rc-c1-s1",
+      "tags": [
+        "阅读理解",
+        "英语六级",
+        "真题"
+      ],
+      "difficulty": "medium",
+      "score": 10.0,
+      "source": "英语六级 2016 年 12 月第 1 套 · Reading Comprehension Section C"
+    },
+    {
+      "id": "q5",
+      "kind": "single_choice",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "50. What urgent action must be taken to realise the Paris climate agreement?"
+          }
+        ]
+      },
+      "materialId": "m1",
+      "options": [
+        {
+          "id": "A",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "Encouraging high-emitting nations to take the initiative."
+              }
+            ]
+          }
+        },
+        {
+          "id": "B",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "Calling on all the nations concerned to make joint efforts."
+              }
+            ]
+          }
+        },
+        {
+          "id": "C",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "Pushing the current world leaders to come to a consensus."
+              }
+            ]
+          }
+        },
+        {
+          "id": "D",
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "Putting in effect the policies in the agreement at once."
+              }
+            ]
+          }
+        }
+      ],
+      "blanks": [],
+      "reference": {
+        "choiceIds": [
+          "D"
+        ],
+        "judge": null,
+        "text": "",
+        "rubric": [],
+        "explanation": "原文：There must urgently be a meaningful mobilisation of the policies outlined in the agreement（必须立即切实落实协议中的政策），D 与之一致。"
+      },
+      "outlineId": "rc-c1-s1",
+      "tags": [
+        "阅读理解",
+        "英语六级",
+        "真题"
+      ],
+      "difficulty": "medium",
+      "score": 10.0,
+      "source": "英语六级 2016 年 12 月第 1 套 · Reading Comprehension Section C"
+    }
+  ]
+}

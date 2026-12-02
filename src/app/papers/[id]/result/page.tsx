@@ -1,0 +1,393 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ContentBlocks } from "@/components/content";
+import { questionNumber } from "@/components/quiz";
+import { Badge, Button, Divider, ScoreRing } from "@/components/ui";
+import { activeTarget, aiExplain, aiGradeSubjectives } from "@/lib/ai";
+import { expectedDisplay, gradeObjective, heuristicGrade } from "@/lib/grading";
+import { useStore } from "@/lib/state";
+import { totalScore } from "@/lib/tsq";
+import {
+  QUESTION_TYPE_LABEL,
+  answerDisplay,
+  isObjective,
+  type Attempt,
+  type Question,
+  type QuestionGrade,
+} from "@/lib/types";
+
+function statusOf(grade: QuestionGrade | undefined): { label: string; tone: "success" | "danger" | "warning" } {
+  if (!grade) return { label: "未批改", tone: "warning" };
+  if (grade.score >= grade.fullScore) return { label: "正确", tone: "success" };
+  if (grade.score > 0) return { label: "部分正确", tone: "warning" };
+  return { label: "错误", tone: "danger" };
+}
+
+export default function ResultPage() {
+  const params = useParams<{ id: string }>();
+  const search = useSearchParams();
+  const router = useRouter();
+  const { ready, papers, attempts, settings, saveAttempt, startAttempt } = useStore();
+
+  const paperId = decodeURIComponent(params?.id ?? "");
+  const paper = useMemo(() => papers.find((item) => item.meta.id === paperId) ?? null, [papers, paperId]);
+  const wanted = search.get("attempt");
+  const source = useMemo(() => {
+    if (!paper) return null;
+    const list = attempts
+      .filter((item) => item.paperId === paper.meta.id)
+      .sort((a, b) => b.startedAt - a.startedAt);
+    if (wanted) return list.find((item) => item.id === wanted) ?? null;
+    return list.find((item) => item.status === "graded") ?? list.find((item) => item.status === "submitted") ?? null;
+  }, [attempts, paper, wanted]);
+
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [phase, setPhase] = useState<"idle" | "grading" | "explaining" | "done" | "error">("idle");
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (attempt || !source) return;
+    setAttempt(source);
+  }, [attempt, source]);
+
+  const target = useMemo(() => activeTarget(settings), [settings]);
+
+  const runGrading = useCallback(
+    async (current: Attempt) => {
+      if (!paper) return;
+      const grades: Record<string, QuestionGrade> = { ...current.grades };
+      for (const question of paper.questions) {
+        if (grades[question.id]) continue;
+        const objective = gradeObjective(question, current.answers[question.id]);
+        if (objective) grades[question.id] = objective;
+      }
+      const subjective = paper.questions.filter(
+        (question) => question.type === "short_answer" || question.type === "essay",
+      );
+      if (target && subjective.length > 0) {
+        setPhase("grading");
+        setMessage(`正在让 ${target.model} 批改 ${subjective.length} 道主观题…`);
+        try {
+          const aiGrades = await aiGradeSubjectives(settings, target, paper, { ...current, grades });
+          for (const grade of aiGrades) grades[grade.questionId] = grade;
+          for (const question of subjective) {
+            if (!grades[question.id]) grades[question.id] = heuristicGrade(question, current.answers[question.id]);
+          }
+          const next: Attempt = { ...current, grades, status: "graded" };
+          setAttempt(next);
+          await saveAttempt(next);
+          setPhase("done");
+          setMessage("AI 批改完成");
+          return;
+        } catch (failure) {
+          setMessage(
+            `AI 批改失败：${failure instanceof Error ? failure.message : String(failure)}；已改用关键词降级判分。`,
+          );
+        }
+      }
+      for (const question of subjective) {
+        if (!grades[question.id]) grades[question.id] = heuristicGrade(question, current.answers[question.id]);
+      }
+      const next: Attempt = { ...current, grades, status: "graded" };
+      setAttempt(next);
+      await saveAttempt(next);
+      setPhase("done");
+      if (!target) setMessage("AI 未配置：主观题按评分要点做了关键词降级判分，结果仅供参考。");
+    },
+    [paper, saveAttempt, settings, target],
+  );
+
+  useEffect(() => {
+    if (!attempt || !paper || started.current) return;
+    if (attempt.status === "graded" && Object.keys(attempt.grades).length > 0) {
+      started.current = true;
+      return;
+    }
+    started.current = true;
+    void runGrading(attempt);
+  }, [attempt, paper, runGrading]);
+
+  const retryGrading = async () => {
+    if (!attempt) return;
+    started.current = true;
+    await runGrading({ ...attempt, status: "submitted" });
+  };
+
+  const retryAttempt = async () => {
+    if (!paper) return;
+    const created = await startAttempt(paper.meta.id);
+    router.push(`/papers/${encodeURIComponent(paper.meta.id)}/quiz?attempt=${created.id}`);
+  };
+
+  const explainWithAi = async (question: Question) => {    if (!attempt || !paper) return;
+    if (!target) {
+      setMessage("先在设置里配置并启用模型服务，才能让 AI 写解析。");
+      return;
+    }
+    setPhase("explaining");
+    setMessage("正在生成解析…");
+    try {
+      const result = await aiExplain(settings, target, [question]);
+      const text = result[question.id];
+      if (!text) throw new Error("模型没有返回解析");
+      const grades = { ...attempt.grades };
+      const grade = grades[question.id];
+      if (grade) {
+        grades[question.id] = { ...grade, explanation: text, explanationSource: "ai" };
+      }
+      const next = { ...attempt, grades };
+      setAttempt(next);
+      await saveAttempt(next);
+      setPhase("done");
+      setMessage("解析已生成");
+    } catch (failure) {
+      setPhase("error");
+      setMessage(`生成解析失败：${failure instanceof Error ? failure.message : String(failure)}`);
+    }
+  };
+
+  const explainAllMissing = async () => {
+    if (!attempt || !paper) return;
+    if (!target) {
+      setMessage("先在设置里配置并启用模型服务，才能让 AI 写解析。");
+      return;
+    }
+    const missing = paper.questions.filter((question) => {
+      if (!isObjective(question.type)) return false;
+      const grade = attempt.grades[question.id];
+      return !(grade?.explanation ?? "").trim();
+    });
+    if (missing.length === 0) {
+      setMessage("所有客观题都已有解析。");
+      return;
+    }
+    setPhase("explaining");
+    setMessage(`正在为 ${missing.length} 道题生成解析…`);
+    try {
+      const result = await aiExplain(settings, target, missing);
+      const grades = { ...attempt.grades };
+      for (const [questionId, text] of Object.entries(result)) {
+        const grade = grades[questionId];
+        if (grade) grades[questionId] = { ...grade, explanation: text, explanationSource: "ai" };
+      }
+      const next = { ...attempt, grades };
+      setAttempt(next);
+      await saveAttempt(next);
+      setPhase("done");
+      setMessage(`已补全 ${Object.keys(result).length} 道题的解析`);
+    } catch (failure) {
+      setPhase("error");
+      setMessage(`生成解析失败：${failure instanceof Error ? failure.message : String(failure)}`);
+    }
+  };
+
+  if (!ready) return <div className="px-7 py-6 text-[13px] text-faint">正在读取成绩…</div>;
+  if (!paper || !attempt) {
+    return (
+      <div className="px-7 py-6 text-[13px] text-faint">
+        找不到这次作答记录。
+        <Link href="/" className="ml-2 text-accent">
+          返回题库
+        </Link>
+      </div>
+    );
+  }
+
+  const grades = Object.values(attempt.grades) as QuestionGrade[];
+  const score = grades.reduce((sum, grade) => sum + grade.score, 0);
+  const full = totalScore(paper);
+  const correct = grades.filter((grade) => grade.correct).length;
+  const wrong = grades.filter((grade) => !grade.correct && grade.score === 0).length;
+  const partial = grades.length - correct - wrong;
+  const missingExplanations = paper.questions.filter((question) => {
+    if (!isObjective(question.type)) return false;
+    return !(attempt.grades[question.id]?.explanation ?? "").trim();
+  }).length;
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-7 py-6">
+      <div className="flex items-center gap-2 text-[12px] text-faint">
+        <Link href="/" className="hover:text-body">
+          题库
+        </Link>
+        <span>/</span>
+        <Link href={`/papers/${encodeURIComponent(paper.meta.id)}`} className="hover:text-body">
+          {paper.meta.title}
+        </Link>
+        <span>/</span>
+        <span className="text-muted">成绩</span>
+      </div>
+
+      <header className="card flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
+        <ScoreRing score={score} total={full} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="accent">{paper.meta.subject || "试卷"}</Badge>
+            <Badge>{paper.questions.length} 题</Badge>
+            <Badge>客观题 {paper.questions.filter((q) => isObjective(q.type)).length}</Badge>
+            <Badge>主观题 {paper.questions.filter((q) => !isObjective(q.type)).length}</Badge>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "正确", value: correct, tone: "text-accent" },
+              { label: "部分正确", value: partial, tone: "text-warning" },
+              { label: "错误", value: wrong, tone: "text-danger" },
+              {
+                label: "正确率",
+                value: `${grades.length ? Math.round((correct / grades.length) * 100) : 0}%`,
+                tone: "text-body",
+              },
+            ].map((item) => (
+              <div key={item.label} className="rounded-xl border border-line bg-white/3 px-3 py-2">
+                <div className={`text-[17px] font-semibold ${item.tone}`}>{item.value}</div>
+                <div className="mt-0.5 text-[10.5px] text-faint">{item.label}</div>
+              </div>
+            ))}
+          </div>
+          <div className="text-[11.5px] text-faint">
+            {phase === "grading" || phase === "explaining" ? (
+              <span className="text-warning">{message}</span>
+            ) : message ? (
+              <span>{message}</span>
+            ) : (
+              <span>
+                {target
+                  ? `批改来源：自动判分 + ${target.model}（AI 批改主观题）`
+                  : "批改来源：自动判分 / 关键词降级（AI 未配置）"}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col gap-2">
+          <Button kind="primary" onClick={() => router.push(`/papers/${encodeURIComponent(paper.meta.id)}`)}>
+            返回详情
+          </Button>
+          <Button onClick={() => void retryAttempt()}>再做一次</Button>
+          {target ? (
+            <Button
+              kind="ghost"
+              onClick={() => void retryGrading()}
+              disabled={phase === "grading" || phase === "explaining"}
+            >
+              重试 AI 批改
+            </Button>
+          ) : null}
+          <Button kind="ghost" onClick={() => void explainAllMissing()} disabled={phase === "explaining"}>
+            补全 AI 解析{missingExplanations > 0 ? `（${missingExplanations}）` : ""}
+          </Button>
+          <Link href="/" className="text-center text-[12px] text-faint hover:text-body">
+            返回题库
+          </Link>
+        </div>
+      </header>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="px-1 text-[14px] font-medium text-body">逐题批改</h2>
+        {paper.questions.map((question, index) => {
+          const grade = attempt.grades[question.id];
+          const status = statusOf(grade);
+          const expanded = open[question.id] ?? false;
+          const explanation = grade?.explanation ?? "";
+          return (
+            <article key={question.id} className="card overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setOpen((current) => ({ ...current, [question.id]: !expanded }))}
+                className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-white/3"
+              >
+                <span className="text-[12px] text-faint">{questionNumber(question, index)}</span>
+                <Badge>{QUESTION_TYPE_LABEL[question.type]}</Badge>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-body/90">
+                  {question.stem.blocks
+                    .map((block) => (block.kind === "paragraph" || block.kind === "quote" ? block.text : ""))
+                    .join(" ")
+                    .slice(0, 80) || "（无题干）"}
+                </span>
+                <span className="shrink-0 text-[12px] text-muted">
+                  {grade ? `${Math.round(grade.score * 10) / 10} / ${grade.fullScore}` : "—"}
+                </span>
+                <Badge tone={status.tone}>{status.label}</Badge>
+                <span className={`text-faint transition ${expanded ? "rotate-90" : ""}`}>›</span>
+              </button>
+              {expanded ? (
+                <div className="flex flex-col gap-3 border-t border-line px-4 py-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-lg border border-line bg-black/20 px-3 py-2">
+                      <div className="text-[10.5px] text-faint">你的答案</div>
+                      <div className="mt-1 whitespace-pre-wrap text-[12.5px] text-body/90">
+                        {answerDisplay(attempt.answers[question.id])}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-line bg-black/20 px-3 py-2">
+                      <div className="text-[10.5px] text-faint">标准答案</div>
+                      <div className="mt-1 whitespace-pre-wrap text-[12.5px] text-body/90">
+                        {grade?.expected && !question.reference.choiceIds.length && question.type !== "fill_blank"
+                          ? grade.expected
+                          : expectedDisplay(question)}
+                      </div>
+                    </div>
+                  </div>
+                  {grade?.feedback ? (
+                    <div className="text-[12.5px] leading-relaxed text-muted">
+                      <span className="text-faint">反馈：</span>
+                      {grade.feedback}
+                    </div>
+                  ) : null}
+                  {explanation ? (
+                    <div className="rounded-lg border border-info/20 bg-info/6 px-3 py-2">
+                      <div className="mb-1 flex items-center gap-1.5 text-[10.5px] text-info">
+                        解析
+                        <span className="text-faint">
+                          {grade?.explanationSource === "ai" ? "（AI 生成）" : "（试卷自带）"}
+                        </span>
+                      </div>
+                      <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                        {explanation}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        kind="ghost"
+                        onClick={() => void explainWithAi(question)}
+                        disabled={phase === "explaining"}
+                      >
+                        让 AI 写解析
+                      </Button>
+                      {!target ? <span className="text-[11px] text-faint">（需先在设置里配置模型服务）</span> : null}
+                    </div>
+                  )}
+                  {Array.isArray(question.reference.rubric) && question.reference.rubric.length > 0 ? (
+                    <>
+                      <Divider />
+                      <div>
+                        <div className="mb-1 text-[10.5px] text-faint">评分要点</div>
+                        <ul className="list-inside list-disc text-[12px] leading-relaxed text-muted">
+                          {question.reference.rubric.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </>
+                  ) : null}
+                  <div>
+                    <div className="mb-1 text-[10.5px] text-faint">题干</div>
+                    <div className="rounded-lg border border-line bg-black/20 px-3 py-2">
+                      <ContentBlocks content={question.stem} />
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
+      </section>
+    </div>
+  );
+}

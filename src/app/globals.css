@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #060a09;
+  --color-panel: #0e1413;
+  --color-panel-2: #121a18;
+  --color-panel-3: #172120;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.16);
+  --color-body: #e8eeeb;
+  --color-muted: #9fada8;
+  --color-faint: #6c7a76;
+  --color-accent: #7ee2a8;
+  --color-accent-soft: rgba(126, 226, 168, 0.12);
+  --color-warning: #f0bd6a;
+  --color-danger: #f0837a;
+  --color-info: #79a9f7;
+  --font-sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 78% -10%, rgba(126, 226, 168, 0.07), transparent 60%),
+    radial-gradient(900px 500px at 8% 110%, rgba(121, 169, 247, 0.05), transparent 55%),
+    var(--color-ink);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(126, 226, 168, 0.28);
+}
+
+/* 细滚动条，和桌面端观感一致 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+  background-clip: padding-box;
+}
+
+@utility card {
+  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.022), transparent), var(--color-panel);
+}
+
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--color-muted);
+  transition: all 0.16s ease;
+}

@@ -1,0 +1,75 @@
+# TsukuQuiz Web
+
+把 TsukuQuiz（原仓颉桌面版）的题库 / 刷题 / AI 批改与解析搬到浏览器：Next.js + React + Tailwind，数据存在本地 IndexedDB，试卷沿用 `.tsq` 格式。
+
+## 功能
+
+- **题库**：卡片列表、导入 / 导出 `.tsq`、拖拽文件导入、删除、上次成绩与进行中进度。
+- **试卷详情**：元信息、题量 / 分值 / 题型 / 难度、大纲树（带题数）、作答记录。
+- **答题**：
+  - 六种题型：单选、多选、判断、填空、简答、论述；
+  - 材料题「左文右题」：左侧阅读原文（`Directions:` 单独成「题目说明」卡片，正文每段一个淡色框），右侧同组全部小题纵向排列；
+  - 右栏顶部固定「小题题号 + 选词词库」，点题号滚到该小题，点词条把**选项字母**填入当前空；
+  - 左右分栏可拖拽调宽（默认 7:3，双击分隔条复位）；
+  - 上一题 / 下一题 / 标记 / 清空本题 / 跳到未答 / 交卷确认，作答实时落库。
+- **自动判分**：客观题交卷即判（多选按集合比较；填空支持 `||` 同义答案、按空给部分分；大小写与首尾空白不敏感）。
+- **结果页**：得分环、正确 / 部分正确 / 错误 / 正确率、逐题展开（你的答案、标准答案、反馈、解析、评分要点）、试卷自带解析优先。
+- **AI 批改与解析**：主观题交卷后由配置的模型服务批改；缺解析的客观题可「让 AI 写解析」；未配置时按评分要点做关键词降级判分。
+- **模型服务设置**：多套服务（OpenAI 兼容 / Anthropic）、Base URL、API Key、模型列表、当前模型、温度、max tokens、联通性测试。
+
+## 快速开始
+
+```bash
+pnpm install
+pnpm dev        # http://127.0.0.1:3100
+pnpm build && pnpm start   # 生产模式，同样 3100
+```
+
+首次打开会在浏览器里写入三份示例试卷（`public/samples/`）：六级 2026 年 6 月第 3 套、六级阅读示例、内置计算机基础演示卷。
+
+## AI 配置
+
+设置页新增一个模型服务：
+
+| 字段 | 说明 |
+| --- | --- |
+| 协议 | `OpenAI 兼容`（POST `/chat/completions`）或 `Anthropic`（POST `/v1/messages`） |
+| Base URL | 如 `https://api.deepseek.com/v1`、`http://localhost:11434/v1`、`https://api.openai.com/v1` |
+| API Key | 本地模型可留空；只存在本机浏览器，不会上传 |
+| 模型 | 逗号 / 换行分隔，第一个为默认 |
+
+密钥随每次请求发到本应用的 `/api/ai` 路由再由服务端转发（浏览器直连上游会被 CORS 拦住），服务端不落盘。
+
+## 校验与测试
+
+```bash
+node scripts/validate-tsq.mjs public/samples/cet6-2026-06-set3.tsq   # .tsq 结构校验
+node scripts/mock-ai.mjs                                            # 本地 mock 模型服务（:3210）
+node scripts/verify.mjs                                             # 无头浏览器端到端验收（需先 pnpm start + mock）
+```
+
+`verify.mjs` 覆盖：题库渲染、词库填字母、段落匹配网格、自动判分、mock AI 批改、导入 `.tsq`、AI 补解析、设置页，并把截图写到 `.scratch/shots/`。
+
+## 目录
+
+```
+src/app                   页面（/, /papers/[id], /quiz, /result, /settings, /api/ai）
+src/components            外壳、通用控件、内容块、题目卡片
+src/lib/types.ts          试卷 / 作答数据模型
+src/lib/tsq.ts            .tsq 解析、校验（对齐 TsukuQuizFormat 规则）、序列化
+src/lib/grading.ts        客观题自动判分 + 关键词降级判分
+src/lib/storage.ts        IndexedDB（papers / attempts / meta）
+src/lib/state.tsx         全局状态与导入导出
+src/lib/ai.ts             AI 批改 / 解析提示词与调用
+public/samples/           示例 .tsq
+scripts/                  校验、mock 模型服务、端到端验收
+docs/tsq-format.md        .tsq 文件格式（自原桌面版 FORMAT.md 迁移）
+```
+
+## 数据存放
+
+- 试卷：IndexedDB `tsukuquiz` → `papers`（keyPath `meta.id`）
+- 作答：`attempts`（含 `answers` / `grades` / `currentIndex`）
+- 设置：`meta` 里的 `settings`
+
+换浏览器或清站点数据会丢，用题库页的「导出」把试卷存成 `.tsq` 备份。

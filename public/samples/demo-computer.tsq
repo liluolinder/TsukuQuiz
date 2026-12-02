@@ -1,0 +1,442 @@
+{
+  "format": "tsukuquiz.paper",
+  "materials": [
+    {
+      "content": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "冯·诺依曼体系结构把计算机分成运算器、控制器、存储器、输入设备和输出设备五大部分，并提出「存储程序」思想：程序和数据一样以二进制形式存放在存储器中，计算机按顺序自动取出指令并执行。"
+          },
+          {
+            "kind": "paragraph",
+            "text": "这一思想让计算机可以脱离人工干预自动运行，是现代通用计算机的理论基础。"
+          }
+        ]
+      },
+      "id": "m1",
+      "title": "材料：冯·诺依曼体系结构"
+    }
+  ],
+  "meta": {
+    "author": "TsukuQuiz",
+    "createdAt": 1796099578627,
+    "description": "覆盖单选、多选、判断、填空、简答、论述六种题型的演示试卷；包含一份材料题与两级大纲，不配置 AI 也能完整走完做题与客观题自动判分流程。",
+    "id": "demo-paper",
+    "subject": "计算机基础",
+    "tags": [
+      "演示",
+      "计算机基础",
+      "入门"
+    ],
+    "title": "TsukuQuiz 演示试卷：计算机基础",
+    "updatedAt": 1796099578627
+  },
+  "outline": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "id": "c1s1",
+            "title": "1.1 硬件基础"
+          },
+          {
+            "children": [],
+            "id": "c1s2",
+            "title": "1.2 软件与操作系统"
+          }
+        ],
+        "id": "c1",
+        "title": "第一章 计算机组成"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "id": "c2s1",
+            "title": "2.1 编程与网络"
+          }
+        ],
+        "id": "c2",
+        "title": "第二章 编程与网络"
+      }
+    ],
+    "id": "root",
+    "title": "计算机基础"
+  },
+  "questions": [
+    {
+      "blanks": [],
+      "difficulty": "easy",
+      "id": "q1",
+      "kind": "single_choice",
+      "materialId": "",
+      "options": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "显示器"
+              }
+            ]
+          },
+          "id": "A"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "键盘"
+              }
+            ]
+          },
+          "id": "B"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "打印机"
+              }
+            ]
+          },
+          "id": "C"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "音箱"
+              }
+            ]
+          },
+          "id": "D"
+        }
+      ],
+      "outlineId": "c1s1",
+      "reference": {
+        "choiceIds": [
+          "B"
+        ],
+        "explanation": "键盘把按键信息送入计算机，属于输入设备；显示器、打印机、音箱都是输出设备。",
+        "judge": null,
+        "rubric": [],
+        "text": ""
+      },
+      "score": 5,
+      "source": "内置演示试卷",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "下列哪一项属于计算机的输入设备？"
+          }
+        ]
+      },
+      "tags": [
+        "硬件",
+        "输入设备"
+      ]
+    },
+    {
+      "blanks": [],
+      "difficulty": "medium",
+      "id": "q2",
+      "kind": "single_choice",
+      "materialId": "m1",
+      "options": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "程序和数据一起放在存储器里，计算机可自动顺序执行"
+              }
+            ]
+          },
+          "id": "A"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "计算机可以同时运行多个程序"
+              }
+            ]
+          },
+          "id": "B"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "内存可以被虚拟化成硬盘"
+              }
+            ]
+          },
+          "id": "C"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "程序必须由人工逐条输入"
+              }
+            ]
+          },
+          "id": "D"
+        }
+      ],
+      "outlineId": "c1s1",
+      "reference": {
+        "choiceIds": [
+          "A"
+        ],
+        "explanation": "材料明确指出存储程序思想让计算机脱离人工干预自动运行。",
+        "judge": null,
+        "rubric": [],
+        "text": ""
+      },
+      "score": 5,
+      "source": "内置演示试卷",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "材料中提到的「存储程序」思想，最直接的意义是什么？"
+          }
+        ]
+      },
+      "tags": [
+        "材料题",
+        "体系结构"
+      ]
+    },
+    {
+      "blanks": [],
+      "difficulty": "medium",
+      "id": "q3",
+      "kind": "multiple_choice",
+      "materialId": "m1",
+      "options": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "运算器"
+              }
+            ]
+          },
+          "id": "A"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "控制器"
+              }
+            ]
+          },
+          "id": "B"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "存储器"
+              }
+            ]
+          },
+          "id": "C"
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "text": "编译器"
+              }
+            ]
+          },
+          "id": "D"
+        }
+      ],
+      "outlineId": "c1s1",
+      "reference": {
+        "choiceIds": [
+          "A",
+          "B",
+          "C"
+        ],
+        "explanation": "材料列出的五大部分是运算器、控制器、存储器、输入设备、输出设备；编译器是软件。",
+        "judge": null,
+        "rubric": [],
+        "text": ""
+      },
+      "score": 10,
+      "source": "内置演示试卷",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "根据材料，冯·诺依曼体系结构包含以下哪些部分？"
+          }
+        ]
+      },
+      "tags": [
+        "材料题",
+        "多选题"
+      ]
+    },
+    {
+      "blanks": [],
+      "difficulty": "easy",
+      "id": "q4",
+      "kind": "true_false",
+      "materialId": "",
+      "options": [],
+      "outlineId": "c1s1",
+      "reference": {
+        "choiceIds": [],
+        "explanation": "CPU（中央处理器）通常由运算器与控制器组成，另外还包含寄存器与缓存。",
+        "judge": true,
+        "rubric": [],
+        "text": ""
+      },
+      "score": 5,
+      "source": "内置演示试卷",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "CPU 由运算器和控制器组成。"
+          }
+        ]
+      },
+      "tags": [
+        "硬件",
+        "CPU"
+      ]
+    },
+    {
+      "blanks": [
+        {
+          "id": "1",
+          "label": "第 1 空"
+        },
+        {
+          "id": "2",
+          "label": "第 2 空"
+        }
+      ],
+      "difficulty": "easy",
+      "id": "q5",
+      "kind": "fill_blank",
+      "materialId": "",
+      "options": [],
+      "outlineId": "c1s2",
+      "reference": {
+        "choiceIds": [],
+        "explanation": "1KB = 1024 字节，1MB = 1024 KB。",
+        "judge": null,
+        "rubric": [],
+        "text": "1024\n1024"
+      },
+      "score": 10,
+      "source": "内置演示试卷",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "1KB 等于 ____ 字节；1MB 等于 ____ KB。"
+          }
+        ]
+      },
+      "tags": [
+        "存储单位"
+      ]
+    },
+    {
+      "blanks": [],
+      "difficulty": "medium",
+      "id": "q6",
+      "kind": "short_answer",
+      "materialId": "",
+      "options": [],
+      "outlineId": "c1s2",
+      "reference": {
+        "choiceIds": [],
+        "explanation": "参考答案按要点给分，答出三点以上可得多数分。",
+        "judge": null,
+        "rubric": [
+          "进程管理：创建、调度、终止进程",
+          "内存管理：分配与回收内存，提供虚拟内存",
+          "文件系统：组织、存储与访问文件",
+          "设备管理与用户接口"
+        ],
+        "text": "操作系统负责管理硬件资源并为应用程序提供运行环境，主要功能包括进程管理、内存管理、文件系统、设备管理和用户接口。"
+      },
+      "score": 10,
+      "source": "内置演示试卷",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "简述操作系统的主要功能。"
+          }
+        ]
+      },
+      "tags": [
+        "操作系统",
+        "简答题"
+      ]
+    },
+    {
+      "blanks": [],
+      "difficulty": "hard",
+      "id": "q7",
+      "kind": "essay",
+      "materialId": "m1",
+      "options": [],
+      "outlineId": "c2s1",
+      "reference": {
+        "choiceIds": [],
+        "explanation": "论述题按论点完整度与逻辑性分档给分；只复述材料最多得基础分。",
+        "judge": null,
+        "rubric": [
+          "指出程序与数据同样存于存储器",
+          "说明自动顺序执行带来的通用性",
+          "联系现代计算机体系结构（如指令周期、可加载程序）",
+          "适当举例（操作系统、编译器、虚拟机等）"
+        ],
+        "text": "存储程序思想把程序当作数据存放在存储器中，使计算机能够自动、顺序、高速地执行指令，成为通用计算设备；它奠定了现代计算机体系结构的基础，也带来了程序可修改、可复用、可加载等能力。"
+      },
+      "score": 20,
+      "source": "内置演示试卷",
+      "stem": {
+        "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "结合材料，论述「存储程序」思想对现代计算机的意义。"
+          }
+        ]
+      },
+      "tags": [
+        "材料题",
+        "论述题"
+      ]
+    }
+  ],
+  "version": 1
+}
