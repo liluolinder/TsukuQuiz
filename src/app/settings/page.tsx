@@ -65,9 +65,18 @@ export default function SettingsPage() {
   const [modelsText, setModelsText] = useState<string>((settings.providers[0]?.models ?? []).join(", "));
   const [fetchingModels, setFetchingModels] = useState(false);
   const [modelFetch, setModelFetch] = useState<{ ok: boolean; message: string } | null>(null);
+  const [hostedIds, setHostedIds] = useState<string[]>([]);
+
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/keys")
+      .then((response) => response.json())
+      .then((payload: { ids?: string[] }) => setHostedIds(payload.ids ?? []))
+      .catch(() => setHostedIds([]));
+  }, []);
 
   useEffect(() => {
     if (!ready) return;
@@ -117,6 +126,11 @@ export default function SettingsPage() {
   };
 
   const removeProvider = (id: string) => {
+    void fetch("/api/keys", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerId: id, apiKey: "" }),
+    }).then(() => setHostedIds((current) => current.filter((item) => item !== id)));
     setDraft((current) => {
       const providers = current.providers.filter((provider) => provider.id !== id);
       return {
@@ -132,7 +146,32 @@ export default function SettingsPage() {
   };
 
   const save = async () => {
-    await updateSettings(draft);
+    // 密钥托管到本地服务端（.data/keys.json），前端设置里不再保留明文
+    const providers: ModelProfile[] = [];
+    for (const provider of draft.providers) {
+      const typed = provider.apiKey.trim();
+      if (typed) {
+        const response = await fetch("/api/keys", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ providerId: provider.id, apiKey: typed }),
+        });
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => ({}))) as { error?: string };
+          setTestResult({ ok: false, message: `保存密钥失败：${payload.error ?? response.status}` });
+          return;
+        }
+      }
+      providers.push({ ...provider, apiKey: "" });
+    }
+    const next = { ...draft, providers };
+    setDraft(next);
+    await updateSettings(next);
+    const ids = await fetch("/api/keys")
+      .then((response) => response.json())
+      .then((payload: { ids?: string[] }) => payload.ids ?? [])
+      .catch(() => []);
+    setHostedIds(ids);
     setSaved(true);
     setTestResult(null);
   };
@@ -154,6 +193,7 @@ export default function SettingsPage() {
           protocol: editing.protocol,
           baseUrl: editing.baseUrl,
           apiKey: editing.apiKey,
+          providerId: editing.id,
         }),
       });
       const payload = (await response.json()) as { models?: string[]; error?: string };
@@ -470,13 +510,20 @@ export default function SettingsPage() {
                         placeholder="https://api.example.com/v1"
                       />
                     </Field>
-                    <Field label="API Key" hint="本机模型可留空">
+                    <Field
+                      label="API Key"
+                      hint={
+                        hostedIds.includes(editing.id)
+                          ? "已托管到本地服务端（.data/keys.json）；留空沿用，重新填写可覆盖"
+                          : "保存后托管到本地服务端，不再随每次 AI 请求发送；本机模型可留空"
+                      }
+                    >
                       <input
                         className={inputClass}
                         type="password"
                         value={editing.apiKey}
                         onChange={(event) => patchProvider({ apiKey: event.target.value })}
-                        placeholder="sk-..."
+                        placeholder={hostedIds.includes(editing.id) ? "已托管（留空则沿用）" : "sk-..."}
                       />
                     </Field>
                   </div>

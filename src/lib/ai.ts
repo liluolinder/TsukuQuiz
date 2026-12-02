@@ -1,4 +1,4 @@
-/** AI 批改 / 解析：浏览器侧提示词与调用（请求经 /api/ai 代理，避开 CORS 并把密钥留在本地）。 */
+/** AI 批改 / 讲解：浏览器侧提示词与调用（请求经 /api/ai 代理；密钥可托管在服务端，不再随请求发送）。 */
 
 import type { ModelProfile, Settings } from "./storage";
 import type { Attempt, Paper, Question, QuestionGrade } from "./types";
@@ -19,7 +19,31 @@ export function activeTarget(settings: Settings): ActiveTarget | null {
   return { provider, model };
 }
 
-async function chat(settings: Settings, target: ActiveTarget, messages: ChatMessage[]): Promise<string> {
+function requestBody(
+  settings: Settings,
+  target: ActiveTarget,
+  messages: ChatMessage[],
+  stream: boolean,
+) {
+  return JSON.stringify({
+    protocol: target.provider.protocol,
+    baseUrl: target.provider.baseUrl,
+    // 密钥走服务端托管，请求体里只出现 providerId
+    providerId: target.provider.id,
+    model: target.model,
+    temperature: settings.temperature,
+    maxTokens: settings.maxTokens,
+    messages,
+    stream,
+  });
+}
+
+/** 一次性返回（非流式）。 */
+async function chatOnce(
+  settings: Settings,
+  target: ActiveTarget,
+  messages: ChatMessage[],
+): Promise<string> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Math.max(10, settings.timeoutSeconds) * 1000);
   try {
@@ -27,21 +51,81 @@ async function chat(settings: Settings, target: ActiveTarget, messages: ChatMess
       method: "POST",
       headers: { "content-type": "application/json" },
       signal: controller.signal,
-      body: JSON.stringify({
-        protocol: target.provider.protocol,
-        baseUrl: target.provider.baseUrl,
-        apiKey: target.provider.apiKey,
-        model: target.model,
-        temperature: settings.temperature,
-        maxTokens: settings.maxTokens,
-        messages,
-      }),
+      body: requestBody(settings, target, messages, false),
     });
     const payload = (await response.json()) as { text?: string; error?: string };
     if (!response.ok || payload.error) {
       throw new Error(payload.error || `模型服务返回 ${response.status}`);
     }
     return payload.text ?? "";
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** 流式：逐段回调增量；返回完整文本。 */
+async function chatStream(
+  settings: Settings,
+  target: ActiveTarget,
+  messages: ChatMessage[],
+  onDelta?: (delta: string, full: string) => void,
+): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    Math.max(30, settings.timeoutSeconds) * 1000,
+  );
+  try {
+    const response = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: controller.signal,
+      body: requestBody(settings, target, messages, true),
+    });
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({ error: `HTTP ${response.status}` }))) as {
+        error?: string;
+      };
+      throw new Error(payload.error || `模型服务返回 ${response.status}`);
+    }
+    if (!contentType.includes("text/event-stream") || !response.body) {
+      const text = await response.text();
+      onDelta?.(text, text);
+      return text;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let full = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let separator = buffer.indexOf("\n\n");
+      while (separator >= 0) {
+        const chunk = buffer.slice(0, separator);
+        buffer = buffer.slice(separator + 2);
+        separator = buffer.indexOf("\n\n");
+        for (const line of chunk.split("\n")) {
+          if (!line.startsWith("data:")) continue;
+          const raw = line.slice(5).trim();
+          if (!raw || raw === "[DONE]") continue;
+          let parsed: { delta?: string; error?: string };
+          try {
+            parsed = JSON.parse(raw) as { delta?: string; error?: string };
+          } catch {
+            continue;
+          }
+          if (parsed.error) throw new Error(parsed.error);
+          if (parsed.delta) {
+            full += parsed.delta;
+            onDelta?.(parsed.delta, full);
+          }
+        }
+      }
+    }
+    return full;
   } finally {
     clearTimeout(timeout);
   }
@@ -56,12 +140,38 @@ function extractJson(text: string): unknown {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
+function stemOf(question: Question, limit = 1600): string {
+  return richTextText(question.stem).slice(0, limit);
+}
+
+function optionsOf(question: Question): string {
+  if (question.options.length === 0) return "（本题无选项）";
+  return question.options
+    .map(
+      (option) =>
+        `${option.id}) ${option.content.blocks
+          .map((block) => (block.kind === "paragraph" || block.kind === "quote" ? block.text : ""))
+          .join(" ")}`,
+    )
+    .join("\n");
+}
+
+function answerOf(question: Question): string {
+  if (question.reference.choiceIds.length > 0) return question.reference.choiceIds.join("、");
+  if (question.type === "true_false") {
+    return question.reference.judge === null ? "" : question.reference.judge ? "正确" : "错误";
+  }
+  return question.reference.text.slice(0, 1200);
+}
+
+/* ================================================================== 批改 */
+
 function questionBrief(question: Question, answerText: string) {
   return {
     questionId: question.id,
     type: question.type,
     score: question.score,
-    stem: richTextText(question.stem).slice(0, 1200),
+    stem: stemOf(question, 1200),
     reference: question.reference.text.slice(0, 2000),
     rubric: question.reference.rubric,
     answer: answerText.slice(0, 4000),
@@ -88,7 +198,7 @@ export async function aiGradeSubjectives(
     "分数精确到 0.5，不得超过满分；反馈用中文，指出扣分点和可改进处。" +
     '只输出严格 JSON：{"grades":[{"questionId":"字符串","score":数字,"correct":布尔,"feedback":"字符串"}]}，不要输出其它内容。';
   const user = `请批改下面 ${items.length} 道主观题：\n${JSON.stringify(items, null, 2)}`;
-  const text = await chat(settings, target, [
+  const text = await chatOnce(settings, target, [
     { role: "system", content: system },
     { role: "user", content: user },
   ]);
@@ -131,102 +241,132 @@ export async function aiGradeSubjectives(
     .filter((grade): grade is QuestionGrade => grade !== null);
 }
 
-/** 让 AI 给缺少解析的客观题写解析。 */
-export async function aiExplain(
-  settings: Settings,
-  target: ActiveTarget,
-  questions: Question[],
-): Promise<Record<string, string>> {
-  if (questions.length === 0) return {};
-  const items = questions.map((question) => ({
-    questionId: question.id,
-    type: question.type,
-    stem: richTextText(question.stem).slice(0, 1200),
-    options: question.options.map((option) => ({
-      id: option.id,
-      text: richTextText(option.content).slice(0, 300),
-    })),
-    answer: question.reference.choiceIds.length
-      ? question.reference.choiceIds.join("、")
-      : question.type === "true_false"
-        ? question.reference.judge
-          ? "正确"
-          : "错误"
-        : question.reference.text,
-  }));
+/* ================================================================== 讲解 */
+
+/** 单题讲解的提示词：解题思路 + 选项翻译，越详细越好。 */
+function questionTeachMessages(question: Question): ChatMessage[] {
   const system =
-    "你是大学英语六级/考研英语的讲题老师。为每道题写 2–4 句中文解析：先给定位依据，再说明正确项为什么对、干扰项错在哪。" +
-    '只输出严格 JSON：{"explanations":[{"questionId":"字符串","explanation":"字符串"}]}，不要输出其它内容。';
-  const user = `请为下面 ${items.length} 道题写解析：\n${JSON.stringify(items, null, 2)}`;
-  const text = await chat(settings, target, [
+    "你是大学英语六级/考研英语的讲题老师。请针对这道题写一份「解题教学」，目标是教会学生下次怎么自己得出答案，越详细越好。" +
+    "按下面结构分点写（用 1) 2) 3) 小标题，纯文本，不要 Markdown 表格）：\n" +
+    "1) 题干翻译与关键信息：逐句中文翻译题干，标出题眼（问的是什么）。\n" +
+    "2) 选项翻译与逐项判断：把每个选项翻译成中文，然后逐个说明「对在哪 / 错在哪（偷换、无中生有、范围扩大、张冠李戴等）」。\n" +
+    "3) 解题步骤：从题干关键词 → 回原文哪一段哪一句（引用英文原句 + 中文翻译）→ 同义替换 → 得出答案，一步步写清楚。\n" +
+    "4) 生词与搭配 / 易错点：列出关键生词、固定搭配，以及这题最容易踩的坑。\n" +
+    "中文 450–700 字。不要只说结论，要写推理过程。";
+  const user =
+    `题型：${question.type}，分值：${question.score}\n` +
+    `题干：${stemOf(question)}\n` +
+    `选项：\n${optionsOf(question)}\n` +
+    `标准答案：${answerOf(question)}\n` +
+    (question.reference.explanation ? `参考解析：${question.reference.explanation}\n` : "");
+  return [
     { role: "system", content: system },
     { role: "user", content: user },
-  ]);
-  const parsed = extractJson(text) as { explanations?: unknown[] };
-  const result: Record<string, string> = {};
-  for (const raw of parsed.explanations ?? []) {
-    if (!raw || typeof raw !== "object") continue;
-    const record = raw as Record<string, unknown>;
-    const id = String(record.questionId ?? "");
-    const explanation = String(record.explanation ?? "").trim();
-    if (id && explanation) result[id] = explanation;
-  }
-  return result;
+  ];
 }
 
-/** 某一大题的总评：这一大题的得分情况、失分点与针对性建议。 */
-export async function aiSectionOverview(
+/** 模型偶尔会把讲解包在 JSON 里，尽量把正文取出来。 */
+function unwrapText(raw: string): string {
+  const text = raw.trim();
+  if (!text.startsWith("{")) return text;
+  try {
+    const parsed = extractJson(text) as Record<string, unknown>;
+    for (const key of ["explanation", "text", "content", "overview"] as const) {
+      const value = parsed[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    const explanations = parsed.explanations;
+    if (Array.isArray(explanations) && explanations.length > 0) {
+      const first = explanations[0];
+      if (first && typeof first === "object") {
+        const value = (first as Record<string, unknown>).explanation;
+        if (typeof value === "string" && value.trim()) return value.trim();
+      }
+    }
+  } catch {
+    // 不是 JSON，按纯文本返回
+  }
+  return text;
+}
+
+/** 单题讲解（流式，用于「让 AI 写讲解」按钮）。 */
+export async function aiExplainQuestion(
   settings: Settings,
   target: ActiveTarget,
+  question: Question,
+): Promise<string> {
+  const raw = await chatStream(settings, target, questionTeachMessages(question));
+  const text = unwrapText(raw);
+  if (!text.trim()) throw new Error("模型没有返回讲解");
+  return text.trim();
+}
+
+/** 本大题总纲的提示词：考什么 + 通用步骤 + 逐题一句怎么入手。 */
+function sectionOverviewMessages(
   sectionTitle: string,
   questions: Question[],
   scores: { score: number; full: number; correct: boolean }[],
-): Promise<string> {
+): ChatMessage[] {
   const rows = questions.map((question, index) => ({
     no: index + 1,
     type: question.type,
     score: question.score,
     got: Math.round((scores[index]?.score ?? 0) * 10) / 10,
-    correct: scores[index]?.correct ?? false,
-    stem: richTextText(question.stem).slice(0, 100),
+    stem: stemOf(question, 160),
   }));
   const total = questions.reduce((sum, question) => sum + question.score, 0);
-  const got = rows.reduce((sum, row) => sum + row.got, 0);
+  const got = rows.reduce((sum, row) => sum + (row.got ?? 0), 0);
   const system =
-    "你是大学英语六级阅卷老师。针对下面这一大题写本大题分析：先给整体得分情况，再点出这一大题考什么能力、这几次失分的原因，最后给 2–3 条可执行的改进建议。" +
-    "中文，不超过 260 字，不要复述每道题。" +
-    '只输出严格 JSON：{"overview":"字符串"}，不要输出其它内容。';
-  const user = `大题：${sectionTitle}\n本大题总分 ${total}，得分 ${Math.round(got * 10) / 10}。\n题目表现：\n${JSON.stringify(rows)}`;
-  const text = await chat(settings, target, [
+    "你是大学英语六级/考研英语的讲题老师。请为这一大题写「本大题解题总纲」，目标是让学生掌握这一类题的通用解法，越详细越好。" +
+    "按下面结构分点写（纯文本，用 1) 2) 3) 小标题）：\n" +
+    "1) 这一大题考什么：能力点、命题规律、评分/判分方式。\n" +
+    "2) 通用解题步骤：按顺序列出可操作的步骤（读题干关键词 → 定位原文哪类信息 → 比对选项 → 排除干扰项），并说明每步要看什么。\n" +
+    "3) 本大题逐题入手：每题一句话「这题从哪里下手、答案依据在哪」。\n" +
+    "4) 本次失分诊断与改进：结合得分说明薄弱点，给 2–3 条可执行训练建议。\n" +
+    "中文 500–800 字，写具体方法，不要空话。";
+  const user =
+    `大题：${sectionTitle}\n本大题总分 ${total}，本次得分 ${Math.round(got * 10) / 10}。\n` +
+    `题目：\n${JSON.stringify(rows, null, 2)}`;
+  return [
     { role: "system", content: system },
     { role: "user", content: user },
-  ]);
-  const parsed = extractJson(text) as { overview?: unknown };
-  const overview = String(parsed.overview ?? "").trim();
-  if (!overview) throw new Error("模型没有返回本大题分析");
-  return overview;
+  ];
 }
 
-/** 本大题解析：大题总评 + 这一大题每道题的 AI 分析（分批请求）。 */
+/**
+ * 本大题解析：先流式写总纲，再逐题流式讲解。
+ * 回调让结果页实时显示（总纲写在大题头部、每题讲解写在对应题目里）。
+ */
 export async function aiAnalyzeSection(
   settings: Settings,
   target: ActiveTarget,
   sectionTitle: string,
   questions: Question[],
   scores: { score: number; full: number; correct: boolean }[],
-  onProgress?: (message: string) => void,
+  handlers: {
+    onProgress?: (message: string) => void;
+    onOverviewDelta?: (delta: string, full: string) => void;
+    onQuestionDelta?: (questionId: string, delta: string, full: string) => void;
+  } = {},
 ): Promise<{ overview: string; notes: Record<string, string> }> {
-  onProgress?.("AI 正在分析本大题…");
-  const overview = await aiSectionOverview(settings, target, sectionTitle, questions, scores);
+  handlers.onProgress?.("AI 正在写本大题解题总纲…");
+  const overview = await chatStream(
+    settings,
+    target,
+    sectionOverviewMessages(sectionTitle, questions, scores),
+    (delta, full) => handlers.onOverviewDelta?.(delta, full),
+  );
   const notes: Record<string, string> = {};
-  const batchSize = 8;
-  for (let start = 0; start < questions.length; start += batchSize) {
-    const batch = questions.slice(start, start + batchSize);
-    onProgress?.(`正在逐题分析 ${start + 1}–${start + batch.length} / ${questions.length} 题…`);
-    const part = await aiExplain(settings, target, batch);
-    Object.assign(notes, part);
+  for (let index = 0; index < questions.length; index += 1) {
+    const question = questions[index];
+    handlers.onProgress?.(`正在逐题讲解 ${index + 1} / ${questions.length} 题…`);
+    const text = await chatStream(settings, target, questionTeachMessages(question), (delta, full) =>
+      handlers.onQuestionDelta?.(question.id, delta, full),
+    );
+    const trimmed = text.trim();
+    if (trimmed) notes[question.id] = trimmed;
   }
-  return { overview, notes };
+  return { overview: overview.trim(), notes };
 }
 
 /** 联通性测试：发一句最短的请求。 */
@@ -234,7 +374,7 @@ export async function testConnection(
   settings: Settings,
   target: ActiveTarget,
 ): Promise<string> {
-  const text = await chat(settings, target, [
+  const text = await chatOnce(settings, target, [
     { role: "user", content: "只回复两个字：可用" },
   ]);
   return text.trim() || "(空响应)";

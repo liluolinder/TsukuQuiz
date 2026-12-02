@@ -198,31 +198,40 @@ await shot("05-result");
 const summaryText = await page.evaluate(() => document.body.innerText);
 check("段落匹配题自动判分命中 2/2", summaryText.includes("2 / 2"), "");
 
-// 展开论述题看 AI 反馈
-const essayRow = await page.evaluateHandle(
-  () =>
-    Array.from(document.querySelectorAll("article button")).find((node) =>
-      (node.textContent ?? "").includes("论述题"),
-    ) ?? null,
-);
-await essayRow.asElement()?.click();
-await wait(400);
-const afterExpand = await page.evaluate(() => document.body.innerText);
-check("AI 批改反馈写入结果页", afterExpand.includes("mock 批改"), "found mock feedback");
-await shot("06-result-expanded");
+// 从题目导航切到指定题（结果页按答题页同构渲染，只显示当前大题）
+const pickFromNavigator = async (label) => {
+  const navButton = await page.evaluateHandle(
+    () =>
+      Array.from(document.querySelectorAll("button")).find(
+        (node) => (node.textContent ?? "").trim() === "题目导航",
+      ) ?? null,
+  );
+  await navButton.asElement()?.click();
+  await wait(400);
+  const chip = await page.evaluateHandle((text) => {
+    const panels = Array.from(document.querySelectorAll("div.fixed"));
+    const scope = panels[panels.length - 1] ?? document;
+    return (
+      Array.from(scope.querySelectorAll("button")).find((node) =>
+        (node.textContent ?? "").trim().startsWith(text),
+      ) ?? null
+    );
+  }, label);
+  await chip.asElement()?.click();
+  await wait(700);
+};
 
-// 再展开第一道填空题，检查标准答案收敛
-const blankRow = await page.evaluateHandle(
-  () =>
-    Array.from(document.querySelectorAll("article button")).find((node) =>
-      (node.textContent ?? "").includes("填空题"),
-    ) ?? null,
-);
-await blankRow.asElement()?.click();
-await wait(400);
+await pickFromNavigator("写作");
+const writingText = await page.evaluate(() => document.body.innerText);
+check("AI 批改反馈写入结果页", writingText.includes("mock 批改"), "found mock feedback");
+await shot("06-result-writing");
+
+await pickFromNavigator("26");
 const blankText = await page.evaluate(() => document.body.innerText);
 check("标准答案收敛成 B（buffer）", blankText.includes("B（buffer）"), "");
 await shot("06b-result-blank");
+
+// 结果页与答题页同构：作答框 / 解析默认全部展开
 
 // 本大题解析（大题总评 + 逐题分析）
 const analyzeBtn = await page.evaluateHandle(
@@ -283,17 +292,8 @@ const testResultText = await page.evaluate(() => document.body.innerText);
 check("新试卷 AI 批改主观题", testResultText.includes("mock 批改"), "");
 await shot("08-import-result");
 
-// 展开选择题 → 让 AI 写解析
-const firstRow = await page.evaluateHandle(
-  () =>
-    Array.from(document.querySelectorAll("article button")).find((node) =>
-      (node.textContent ?? "").includes("单选题"),
-    ) ?? null,
-);
-await firstRow.asElement()?.click();
-await wait(400);
-const explainClicked = await clickText("让 AI 写解析");
-check("无解析题目出现「让 AI 写解析」", explainClicked);
+const explainClicked = await clickText("让 AI 写讲解");
+check("无解析题目出现「让 AI 写讲解」", explainClicked);
 await wait(1200);
 const explainedText = await page.evaluate(() => document.body.innerText);
 check("AI 解析写入结果页", explainedText.includes("mock 解析"), "");

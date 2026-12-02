@@ -93,6 +93,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setPapers(loadedPapers);
         setAttempts(loadedAttempts);
         setSettings(loadedSettings);
+        // 老数据迁移：本地还留着明文的服务密钥 → 托管到本地服务端，并从设置里清掉
+        const pending = loadedSettings.providers.filter((provider) => provider.apiKey.trim());
+        if (pending.length > 0) {
+          const hosted = await fetch("/api/keys")
+            .then((response) => response.json())
+            .then((payload: { ids?: string[] }) => payload.ids ?? [])
+            .catch(() => [] as string[]);
+          const toHost = pending.filter((provider) => !hosted.includes(provider.id));
+          if (toHost.length > 0) {
+            await Promise.all(
+              toHost.map((provider) =>
+                fetch("/api/keys", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ providerId: provider.id, apiKey: provider.apiKey }),
+                }).catch(() => null),
+              ),
+            );
+            const migrated = {
+              ...loadedSettings,
+              providers: loadedSettings.providers.map((provider) => ({ ...provider, apiKey: "" })),
+            };
+            setSettings(migrated);
+            await saveSettingsRow(migrated);
+          }
+        }
       } finally {
         if (!cancelled) setReady(true);
       }

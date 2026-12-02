@@ -12,3 +12,6 @@ next-env.d.ts
 .scratch/
 .env*.local
 *.log
+
+# 本地托管的模型密钥（.data/keys.json）
+.data/

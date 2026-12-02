@@ -1,6 +1,7 @@
 /** 模型服务：拉取可用模型列表（GET /models 或 /v1/models），供设置页「一键获取模型」。 */
 
 import type { NextRequest } from "next/server";
+import { getServerKey } from "@/lib/server-keys";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ type Body = {
   protocol?: "openai" | "anthropic";
   baseUrl?: string;
   apiKey?: string;
+  providerId?: string;
 };
 
 function modelsEndpoint(protocol: "openai" | "anthropic", baseUrl: string): string {
@@ -57,12 +59,14 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!baseUrl) return Response.json({ error: "未配置 Base URL" }, { status: 400 });
 
   const endpoint = modelsEndpoint(protocol, baseUrl);
+  const providerId = (body.providerId ?? "").trim();
+  const apiKey = (providerId ? await getServerKey(providerId) : undefined) ?? (body.apiKey ?? "").trim();
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (protocol === "anthropic") {
-    if (body.apiKey) headers["x-api-key"] = body.apiKey;
+    if (apiKey) headers["x-api-key"] = apiKey;
     headers["anthropic-version"] = "2023-06-01";
-  } else if (body.apiKey) {
-    headers.authorization = `Bearer ${body.apiKey}`;
+  } else if (apiKey) {
+    headers.authorization = `Bearer ${apiKey}`;
   }
 
   const controller = new AbortController();

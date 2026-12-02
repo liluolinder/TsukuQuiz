@@ -1,6 +1,7 @@
-/** 模型服务代理：浏览器不直连上游（避开 CORS），密钥只在本地请求体里过一遍。 */
+/** 模型服务代理：浏览器不直连上游（避开 CORS）；密钥可托管在服务端，AI 请求只带 providerId。 */
 
 import type { NextRequest } from "next/server";
+import { getServerKey } from "@/lib/server-keys";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,10 +12,12 @@ type Body = {
   protocol?: "openai" | "anthropic";
   baseUrl?: string;
   apiKey?: string;
+  providerId?: string;
   model?: string;
   temperature?: number;
   maxTokens?: number;
   messages?: ChatMessage[];
+  stream?: boolean;
 };
 
 function resolveEndpoint(protocol: "openai" | "anthropic", baseUrl: string): string {
@@ -52,6 +55,22 @@ function textFromAnthropic(payload: unknown): string {
     .trim();
 }
 
+/** 从一条上游 SSE `data:` 里取增量文本。 */
+function deltaFromEvent(protocol: "openai" | "anthropic", raw: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return "";
+  }
+  if (protocol === "anthropic") {
+    const event = parsed as { type?: string; delta?: { text?: string } };
+    return event.type === "content_block_delta" ? event.delta?.text ?? "" : "";
+  }
+  const data = parsed as { choices?: { delta?: { content?: string } }[] };
+  return data.choices?.[0]?.delta?.content ?? "";
+}
+
 export async function POST(request: NextRequest): Promise<Response> {
   let body: Body;
   try {
@@ -67,6 +86,11 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!model) return Response.json({ error: "未配置模型" }, { status: 400 });
   if (messages.length === 0) return Response.json({ error: "messages 为空" }, { status: 400 });
 
+  // 优先用服务端托管的密钥；只有临时请求（如首次保存前）才接受明文 apiKey
+  const providerId = (body.providerId ?? "").trim();
+  const hostedKey = providerId ? await getServerKey(providerId) : undefined;
+  const apiKey = hostedKey ?? (body.apiKey ?? "").trim();
+
   const endpoint = resolveEndpoint(protocol, baseUrl);
   const headers: Record<string, string> = { "content-type": "application/json" };
   let payload: Record<string, unknown>;
@@ -79,7 +103,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const dialogue = messages
       .filter((message) => message.role !== "system")
       .map((message) => ({ role: message.role, content: message.content }));
-    if (body.apiKey) headers["x-api-key"] = body.apiKey;
+    if (apiKey) headers["x-api-key"] = apiKey;
     headers["anthropic-version"] = "2023-06-01";
     payload = {
       model,
@@ -89,18 +113,96 @@ export async function POST(request: NextRequest): Promise<Response> {
       ...(system ? { system } : {}),
     };
   } else {
-    if (body.apiKey) headers.authorization = `Bearer ${body.apiKey}`;
+    if (apiKey) headers.authorization = `Bearer ${apiKey}`;
     payload = {
       model,
       messages,
       temperature: body.temperature ?? 0.2,
       max_tokens: body.maxTokens ?? 2048,
-      stream: false,
+      stream: Boolean(body.stream),
     };
   }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 180_000);
+
+  /* ---------- 流式：把上游分块归一化成 data: {"delta":"..."} ---------- */
+  if (body.stream) {
+    let upstream: Response;
+    try {
+      upstream = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } catch (failure) {
+      clearTimeout(timeout);
+      return Response.json(
+        { error: failure instanceof Error ? failure.message : String(failure) },
+        { status: 502 },
+      );
+    }
+    if (!upstream.ok || !upstream.body) {
+      clearTimeout(timeout);
+      const detail = (await upstream.text().catch(() => "")).slice(0, 600);
+      return Response.json(
+        { error: `上游返回 ${upstream.status}：${detail || upstream.statusText}` },
+        { status: 502 },
+      );
+    }
+    const reader = upstream.body.getReader();
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(streamController) {
+        let buffer = "";
+        const emit = (delta: string) => {
+          streamController.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+        };
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let newline = buffer.indexOf("\n");
+            while (newline >= 0) {
+              const line = buffer.slice(0, newline).trim();
+              buffer = buffer.slice(newline + 1);
+              newline = buffer.indexOf("\n");
+              if (!line.startsWith("data:")) continue;
+              const raw = line.slice(5).trim();
+              if (!raw || raw === "[DONE]") continue;
+              const delta = deltaFromEvent(protocol, raw);
+              if (delta) emit(delta);
+            }
+          }
+          streamController.enqueue(encoder.encode("data: [DONE]\n\n"));
+          streamController.close();
+        } catch (failure) {
+          const message = failure instanceof Error ? failure.message : String(failure);
+          streamController.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ error: message })}\n\n`),
+          );
+          streamController.close();
+        } finally {
+          clearTimeout(timeout);
+        }
+      },
+      cancel() {
+        void reader.cancel();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+      },
+    });
+  }
+
+  /* ---------- 非流式 ---------- */
   try {
     const upstream = await fetch(endpoint, {
       method: "POST",

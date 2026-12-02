@@ -1,45 +1,71 @@
 import http from "node:http";
 
-/** 本地 mock 模型服务：按请求里的 questionId 回固定格式的批改/解析，用于端到端验证 AI 链路。 */
+/** 本地 mock 模型服务：支持非流式 JSON、流式 SSE（讲解）与模型列表，用于端到端验证。 */
+const OVERVIEW_TEXT =
+  "mock 本大题分析：这一大题考词义辨析与上下文搭配。1) 先通读全段抓主线，按空格前后判断词性；" +
+  "2) 用句内线索（并列、转折、定语从句）缩小范围；3) 最后用固定搭配核对，排除近义词干扰。";
+const TEACH_TEXT =
+  "mock 解析：1) 题干翻译：这句话的意思是「你偏好多大的缓冲距离」。2) 选项翻译：A 查明 B 缓冲 C 相关 D 渴望……" +
+  "3) 解题步骤：定位句 → 同义替换 → 得出答案 B。4) 易错点：statistics 是复数，被 a 排除。";
+
 const server = http.createServer((request, response) => {
-  // 模型列表：给「一键获取模型」用
   if (request.method === "GET" && (request.url ?? "").includes("/models")) {
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify({ data: [{ id: "mock-1" }, { id: "mock-2" }] }));
     return;
   }
-  let body = "";
+
+  let raw = "";
   request.on("data", (chunk) => {
-    body += chunk;
+    raw += chunk;
   });
   request.on("end", () => {
-    let prompt = body;
+    let body = {};
     try {
-      const parsed = JSON.parse(body);
-      prompt = (parsed.messages ?? []).map((message) => message.content ?? "").join("\n");
+      body = JSON.parse(raw);
     } catch {
-      // 非 JSON 请求就直接用原文
+      // 忽略
     }
+    const messages = Array.isArray(body.messages) ? body.messages : [];
+    const prompt = messages.map((message) => message.content ?? "").join("\n");
     const ids = [...prompt.matchAll(/"questionId"\s*:\s*"([^"]+)"/g)].map((match) => match[1]);
-    const isGrading = prompt.includes("请批改下面");
-    const payload = {
-      overview: "mock 本大题分析：本大题主要考词义辨析与上下文搭配，错题集中在近义词干扰项；建议先背高频词再回看定位句。",
-      ...(isGrading
-        ? {
-            grades: ids.map((id) => ({
-              questionId: id,
-              score: 1,
-              correct: false,
-              feedback: `mock 批改：${id} 已阅，论证需再收紧。`,
-            })),
-          }
-        : {
-            explanations: ids.map((id) => ({
-              questionId: id,
-              explanation: `mock 解析：${id} 的依据在第 2 段，正确项与原文同义替换。`,
-            })),
-          }),
-    };
+    const isOverview = prompt.includes("本大题解题总纲");
+    const isGrading = prompt.includes("请批改下面") || prompt.includes("批改下面");
+
+    if (body.stream) {
+      const text = isOverview ? OVERVIEW_TEXT : TEACH_TEXT;
+      response.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache",
+        connection: "keep-alive",
+      });
+      const chunks = text.match(/[\s\S]{1,10}/g) ?? [text];
+      let index = 0;
+      const timer = setInterval(() => {
+        if (index >= chunks.length) {
+          clearInterval(timer);
+          response.write("data: [DONE]\n\n");
+          response.end();
+          return;
+        }
+        response.write(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: chunks[index] } }] })}\n\n`,
+        );
+        index += 1;
+      }, 8);
+      return;
+    }
+
+    const payload = isGrading
+      ? {
+          grades: ids.map((id) => ({
+            questionId: id,
+            score: 1,
+            correct: false,
+            feedback: `mock 批改：${id} 已阅，论证需再收紧。`,
+          })),
+        }
+      : { overview: OVERVIEW_TEXT, explanations: ids.map((id) => ({ questionId: id, explanation: TEACH_TEXT })) };
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }));
   });
