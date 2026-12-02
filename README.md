@@ -91,7 +91,7 @@ docs/tsq-format.md        .tsq 文件格式（自原桌面版 FORMAT.md 迁移�
 
 ## 部署到 GitHub Pages（Actions 部署，不用 gh-pages 分支）
 
-仓库里已经带好 `.github/workflows/deploy.yml`：push 到 `master`/`main` 后自动构建静态站点，
+仓库里已经带好 `.github/workflows/deploy.yml`：push 到 `main` 后自动构建静态站点，
 用 `actions/upload-pages-artifact` + `actions/deploy-pages` 直接发布，**不会创建 gh-pages 分支**。
 
 1. 在仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**（只需一次）。
