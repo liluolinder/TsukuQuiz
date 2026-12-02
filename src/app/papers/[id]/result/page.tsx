@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ContentBlocks } from "@/components/content";
 import { questionNumber } from "@/components/quiz";
 import { Badge, Button, Divider, ScoreRing } from "@/components/ui";
-import { activeTarget, aiExplain, aiGradeSubjectives } from "@/lib/ai";
+import { activeTarget, aiAnalyzeSection, aiExplain, aiGradeSubjectives } from "@/lib/ai";
 import { expectedDisplay, gradeObjective, heuristicGrade } from "@/lib/grading";
 import { useStore } from "@/lib/state";
-import { totalScore } from "@/lib/tsq";
+import { groupQuestionsByOutline, totalScore } from "@/lib/tsq";
 import {
   QUESTION_TYPE_LABEL,
   answerDisplay,
@@ -151,38 +151,54 @@ export default function ResultPage() {
     }
   };
 
-  const explainAllMissing = async () => {
+  /* 本大题解析：这一大题的 AI 总评 + 每道题的 AI 分析 */
+  const [sectionBusy, setSectionBusy] = useState("");
+
+  const runSectionAnalyze = async (groupId: string) => {
     if (!attempt || !paper) return;
     if (!target) {
-      setMessage("先在设置里配置并启用模型服务，才能让 AI 写解析。");
+      setMessage("先在设置里配置并启用模型服务，才能做本大题解析。");
       return;
     }
-    const missing = paper.questions.filter((question) => {
-      if (!isObjective(question.type)) return false;
-      const grade = attempt.grades[question.id];
-      return !(grade?.explanation ?? "").trim();
-    });
-    if (missing.length === 0) {
-      setMessage("所有客观题都已有解析。");
-      return;
-    }
+    const group = groups.find((item) => item.id === groupId);
+    if (!group) return;
+    setSectionBusy(groupId);
     setPhase("explaining");
-    setMessage(`正在为 ${missing.length} 道题生成解析…`);
+    setMessage("AI 正在分析本大题…");
     try {
-      const result = await aiExplain(settings, target, missing);
+      const questions = group.items.map((item) => item.question);
+      const scores = questions.map((question) => ({
+        score: attempt.grades[question.id]?.score ?? 0,
+        full: question.score,
+        correct: attempt.grades[question.id]?.correct ?? false,
+      }));
+      const { overview, notes } = await aiAnalyzeSection(
+        settings,
+        target,
+        group.title,
+        questions,
+        scores,
+        (progress) => setMessage(progress),
+      );
       const grades = { ...attempt.grades };
-      for (const [questionId, text] of Object.entries(result)) {
+      for (const [questionId, note] of Object.entries(notes)) {
         const grade = grades[questionId];
-        if (grade) grades[questionId] = { ...grade, explanation: text, explanationSource: "ai" };
+        if (grade) grades[questionId] = { ...grade, aiNote: note };
       }
-      const next = { ...attempt, grades };
+      const next: Attempt = {
+        ...attempt,
+        grades,
+        sectionOverviews: { ...(attempt.sectionOverviews ?? {}), [groupId]: overview },
+      };
       setAttempt(next);
       await saveAttempt(next);
       setPhase("done");
-      setMessage(`已补全 ${Object.keys(result).length} 道题的解析`);
+      setMessage(`「${group.title}」分析完成：本大题总评 + ${questions.length} 道题`);
     } catch (failure) {
       setPhase("error");
-      setMessage(`生成解析失败：${failure instanceof Error ? failure.message : String(failure)}`);
+      setMessage(`本大题分析失败：${failure instanceof Error ? failure.message : String(failure)}`);
+    } finally {
+      setSectionBusy("");
     }
   };
 
@@ -198,6 +214,7 @@ export default function ResultPage() {
     );
   }
 
+  const groups = groupQuestionsByOutline(paper);
   const grades = Object.values(attempt.grades) as QuestionGrade[];
   const score = grades.reduce((sum, grade) => sum + grade.score, 0);
   const full = totalScore(paper);
@@ -208,6 +225,10 @@ export default function ResultPage() {
     if (!isObjective(question.type)) return false;
     return !(attempt.grades[question.id]?.explanation ?? "").trim();
   }).length;
+  const groupIndexById = new Map<number, number>();
+  groups.forEach((group, groupIdx) => {
+    for (const item of group.items) groupIndexById.set(item.index, groupIdx);
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-7 py-6">
@@ -277,9 +298,6 @@ export default function ResultPage() {
               重试 AI 批改
             </Button>
           ) : null}
-          <Button kind="ghost" onClick={() => void explainAllMissing()} disabled={phase === "explaining"}>
-            补全 AI 解析{missingExplanations > 0 ? `（${missingExplanations}）` : ""}
-          </Button>
           <Link href="/" className="text-center text-[12px] text-faint hover:text-body">
             返回题库
           </Link>
@@ -289,12 +307,59 @@ export default function ResultPage() {
       <section className="flex flex-col gap-2">
         <h2 className="px-1 text-[14px] font-medium text-body">逐题批改</h2>
         {paper.questions.map((question, index) => {
+          const groupIdx = groupIndexById.get(index) ?? -1;
+          const group = groupIdx >= 0 ? groups[groupIdx] : null;
+          const showHeader = group ? group.items[0]?.index === index : false;
+          const groupScore = group
+            ? group.items.reduce((sum, item) => sum + (attempt.grades[item.question.id]?.score ?? 0), 0)
+            : 0;
+          const groupFull = group ? group.items.reduce((sum, item) => sum + item.question.score, 0) : 0;
           const grade = attempt.grades[question.id];
           const status = statusOf(grade);
           const expanded = open[question.id] ?? false;
           const explanation = grade?.explanation ?? "";
           return (
-            <article key={question.id} className="card overflow-hidden">
+            <Fragment key={question.id}>
+              {showHeader && group ? (
+                <div className="mt-3 flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2 px-1">
+                    <span className="text-[12px] font-medium text-muted">{group.title}</span>
+                    <span className="text-[10.5px] text-faint">
+                      {group.items.length} 题 · {Math.round(groupScore * 10) / 10}/{groupFull} 分
+                    </span>
+                    <span className="h-px flex-1 bg-line" />
+                    <Button
+                      size="sm"
+                      kind="ghost"
+                      onClick={() => void runSectionAnalyze(group.id)}
+                      disabled={sectionBusy !== "" || phase === "grading"}
+                      title={
+                        target
+                          ? "让 AI 分析这一大题的得分与失分原因，并逐题写分析"
+                          : "需先在设置里配置模型服务"
+                      }
+                    >
+                      {sectionBusy === group.id
+                        ? "分析中…"
+                        : (attempt.sectionOverviews ?? {})[group.id]
+                          ? "重新分析本大题"
+                          : "本大题解析"}
+                    </Button>
+                  </div>
+                  {(attempt.sectionOverviews ?? {})[group.id] ? (
+                    <div className="rounded-lg border border-accent/20 bg-accent/6 px-3 py-2">
+                      <div className="mb-1 flex items-center gap-1.5 text-[10.5px] text-accent">
+                        本大题分析
+                        <span className="text-faint">（{target?.model ?? "AI"}）</span>
+                      </div>
+                      <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                        {(attempt.sectionOverviews ?? {})[group.id]}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            <article className="card overflow-hidden">
               <button
                 type="button"
                 onClick={() => setOpen((current) => ({ ...current, [question.id]: !expanded }))}
@@ -363,6 +428,17 @@ export default function ResultPage() {
                       {!target ? <span className="text-[11px] text-faint">（需先在设置里配置模型服务）</span> : null}
                     </div>
                   )}
+                  {grade?.aiNote ? (
+                    <div className="rounded-lg border border-accent/20 bg-accent/6 px-3 py-2">
+                      <div className="mb-1 flex items-center gap-1.5 text-[10.5px] text-accent">
+                        AI 分析
+                        <span className="text-faint">（总解析）</span>
+                      </div>
+                      <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                        {grade.aiNote}
+                      </div>
+                    </div>
+                  ) : null}
                   {Array.isArray(question.reference.rubric) && question.reference.rubric.length > 0 ? (
                     <>
                       <Divider />
@@ -385,6 +461,7 @@ export default function ResultPage() {
                 </div>
               ) : null}
             </article>
+            </Fragment>
           );
         })}
       </section>

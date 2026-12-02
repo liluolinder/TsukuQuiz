@@ -91,6 +91,8 @@ export type QuestionGrade = {
   expected: string;
   explanation: string;
   explanationSource: "paper" | "ai" | "";
+  /** AI 总解析给出的本题分析（与试卷自带解析并存）。 */
+  aiNote?: string;
 };
 
 export type AttemptStatus = "in_progress" | "submitted" | "graded";
@@ -106,6 +108,8 @@ export type Attempt = {
   answers: Record<string, AnswerValue>;
   flagged: string[];
   grades: Record<string, QuestionGrade>;
+  /** 各大题的 AI 分析（key = 大纲节点 id）。 */
+  sectionOverviews?: Record<string, string>;
 };
 
 export type ValidationIssue = {

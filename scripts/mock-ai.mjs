@@ -16,21 +16,24 @@ const server = http.createServer((request, response) => {
     }
     const ids = [...prompt.matchAll(/"questionId"\s*:\s*"([^"]+)"/g)].map((match) => match[1]);
     const isGrading = prompt.includes("请批改下面");
-    const payload = isGrading
-      ? {
-          grades: ids.map((id) => ({
-            questionId: id,
-            score: 1,
-            correct: false,
-            feedback: `mock 批改：${id} 已阅，论证需再收紧。`,
-          })),
-        }
-      : {
-          explanations: ids.map((id) => ({
-            questionId: id,
-            explanation: `mock 解析：${id} 的依据在第 2 段，正确项与原文同义替换。`,
-          })),
-        };
+    const payload = {
+      overview: "mock 本大题分析：本大题主要考词义辨析与上下文搭配，错题集中在近义词干扰项；建议先背高频词再回看定位句。",
+      ...(isGrading
+        ? {
+            grades: ids.map((id) => ({
+              questionId: id,
+              score: 1,
+              correct: false,
+              feedback: `mock 批改：${id} 已阅，论证需再收紧。`,
+            })),
+          }
+        : {
+            explanations: ids.map((id) => ({
+              questionId: id,
+              explanation: `mock 解析：${id} 的依据在第 2 段，正确项与原文同义替换。`,
+            })),
+          }),
+    };
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }));
   });

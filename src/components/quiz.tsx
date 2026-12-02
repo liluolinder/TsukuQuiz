@@ -39,28 +39,33 @@ export function WordBank({
   onPick: (optionId: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-[11px] font-medium text-muted">词库</span>
-      {options.map((option, index) => {
-        const text = option.content.blocks
-          .map((block) => (block.kind === "paragraph" || block.kind === "quote" ? block.text : ""))
-          .join("");
-        const letter = option.id || optionLetter(index);
-        return (
-          <button
-            key={option.id || index}
-            type="button"
-            onClick={() => onPick(letter)}
-            className="group/chip flex items-center gap-1.5 rounded-full border border-line bg-white/4 py-1 pl-1 pr-2.5 text-[11.5px] text-muted transition hover:border-accent/40 hover:bg-accent/10 hover:text-accent"
-            title={`把选项 ${letter} 填入当前空`}
-          >
-            <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white/8 px-1 text-[10.5px] text-body/80 group-hover/chip:bg-accent/25 group-hover/chip:text-accent">
-              {letter}
-            </span>
-            {text}
-          </button>
-        );
-      })}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-medium text-muted">词库</span>
+        <span className="text-[10.5px] text-faint">点字母填入当前空</span>
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1.5">
+        {options.map((option, index) => {
+          const text = option.content.blocks
+            .map((block) => (block.kind === "paragraph" || block.kind === "quote" ? block.text : ""))
+            .join("");
+          const letter = option.id || optionLetter(index);
+          return (
+            <button
+              key={option.id || index}
+              type="button"
+              onClick={() => onPick(letter)}
+              title={`把选项 ${letter}（${text}）填入当前空`}
+              className="group/chip flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-line bg-white/4 px-1.5 text-left text-[11.5px] text-muted transition hover:border-accent/40 hover:bg-accent/10 hover:text-accent"
+            >
+              <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md bg-white/8 text-[10.5px] text-body/80 transition group-hover/chip:bg-accent/25 group-hover/chip:text-accent">
+                {letter}
+              </span>
+              <span className="truncate">{text}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

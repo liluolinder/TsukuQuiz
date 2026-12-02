@@ -152,7 +152,7 @@ const chipCount = await page.$$eval('button[title^="把选项"]', (nodes) => nod
 check("词库渲染 15 个词条", chipCount === 15, `found=${chipCount}`);
 await shot("02-quiz-group");
 
-const chip = await page.$('button[title="把选项 A 填入当前空"]');
+const chip = await page.$('button[title^="把选项 A"]');
 await chip?.click();
 await wait(300);
 const firstInput = await page.$eval('input[placeholder^="填写选项字母"]', (node) => node.value);
@@ -219,6 +219,26 @@ await wait(400);
 const blankText = await page.evaluate(() => document.body.innerText);
 check("标准答案收敛成 B（buffer）", blankText.includes("B（buffer）"), "");
 await shot("06b-result-blank");
+
+// 本大题解析（大题总评 + 逐题分析）
+const analyzeBtn = await page.evaluateHandle(
+  () =>
+    Array.from(document.querySelectorAll("button")).find((node) =>
+      (node.textContent ?? "").includes("本大题解析"),
+    ) ?? null,
+);
+await analyzeBtn.asElement()?.click();
+await page
+  .waitForFunction(() => document.body.innerText.includes("mock 本大题分析"), { timeout: 30000 })
+  .catch(() => {});
+await new Promise((resolve) => setTimeout(resolve, 600));
+const overviewSeen = await page.evaluate(() =>
+  document.body.innerText.includes("mock 本大题分析"),
+);
+check("本大题分析写入结果页", overviewSeen);
+const noteText = await page.evaluate(() => document.body.innerText);
+check("本大题逐题分析写入结果页", noteText.includes("mock 解析"));
+await shot("06c-result-ai-overview");
 
 // ---------- 6) 导入无解析试卷 → AI 批改 + AI 补解析
 await page.goto(BASE, { waitUntil: "networkidle2" });

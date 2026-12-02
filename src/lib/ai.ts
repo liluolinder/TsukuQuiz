@@ -174,6 +174,61 @@ export async function aiExplain(
   return result;
 }
 
+/** 某一大题的总评：这一大题的得分情况、失分点与针对性建议。 */
+export async function aiSectionOverview(
+  settings: Settings,
+  target: ActiveTarget,
+  sectionTitle: string,
+  questions: Question[],
+  scores: { score: number; full: number; correct: boolean }[],
+): Promise<string> {
+  const rows = questions.map((question, index) => ({
+    no: index + 1,
+    type: question.type,
+    score: question.score,
+    got: Math.round((scores[index]?.score ?? 0) * 10) / 10,
+    correct: scores[index]?.correct ?? false,
+    stem: richTextText(question.stem).slice(0, 100),
+  }));
+  const total = questions.reduce((sum, question) => sum + question.score, 0);
+  const got = rows.reduce((sum, row) => sum + row.got, 0);
+  const system =
+    "你是大学英语六级阅卷老师。针对下面这一大题写本大题分析：先给整体得分情况，再点出这一大题考什么能力、这几次失分的原因，最后给 2–3 条可执行的改进建议。" +
+    "中文，不超过 260 字，不要复述每道题。" +
+    '只输出严格 JSON：{"overview":"字符串"}，不要输出其它内容。';
+  const user = `大题：${sectionTitle}\n本大题总分 ${total}，得分 ${Math.round(got * 10) / 10}。\n题目表现：\n${JSON.stringify(rows)}`;
+  const text = await chat(settings, target, [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ]);
+  const parsed = extractJson(text) as { overview?: unknown };
+  const overview = String(parsed.overview ?? "").trim();
+  if (!overview) throw new Error("模型没有返回本大题分析");
+  return overview;
+}
+
+/** 本大题解析：大题总评 + 这一大题每道题的 AI 分析（分批请求）。 */
+export async function aiAnalyzeSection(
+  settings: Settings,
+  target: ActiveTarget,
+  sectionTitle: string,
+  questions: Question[],
+  scores: { score: number; full: number; correct: boolean }[],
+  onProgress?: (message: string) => void,
+): Promise<{ overview: string; notes: Record<string, string> }> {
+  onProgress?.("AI 正在分析本大题…");
+  const overview = await aiSectionOverview(settings, target, sectionTitle, questions, scores);
+  const notes: Record<string, string> = {};
+  const batchSize = 8;
+  for (let start = 0; start < questions.length; start += batchSize) {
+    const batch = questions.slice(start, start + batchSize);
+    onProgress?.(`正在逐题分析 ${start + 1}–${start + batch.length} / ${questions.length} 题…`);
+    const part = await aiExplain(settings, target, batch);
+    Object.assign(notes, part);
+  }
+  return { overview, notes };
+}
+
 /** 联通性测试：发一句最短的请求。 */
 export async function testConnection(
   settings: Settings,

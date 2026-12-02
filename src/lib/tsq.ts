@@ -399,6 +399,37 @@ export function serializePaper(paper: Paper): string {
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
 
+/** 按大纲把题目分组（保持大纲顺序，标题用于结果页/导航）。 */
+export function groupQuestionsByOutline(paper: Paper): {
+  id: string;
+  title: string;
+  items: { index: number; question: Question }[];
+}[] {
+  const titles = new Map<string, string>();
+  const order: string[] = [];
+  const walk = (node: OutlineNode) => {
+    titles.set(node.id, node.title);
+    order.push(node.id);
+    node.children.forEach(walk);
+  };
+  walk(paper.outline);
+  const buckets = new Map<string, { index: number; question: Question }[]>();
+  paper.questions.forEach((question, index) => {
+    const key = titles.has(question.outlineId) ? question.outlineId : "root";
+    const list = buckets.get(key) ?? [];
+    list.push({ index, question });
+    buckets.set(key, list);
+  });
+  const ids = Array.from(new Set([...order, ...buckets.keys()])).filter(
+    (id) => (buckets.get(id)?.length ?? 0) > 0,
+  );
+  return ids.map((id) => ({
+    id,
+    title: titles.get(id) ?? "未分类",
+    items: buckets.get(id) ?? [],
+  }));
+}
+
 /** 试卷总分。 */
 export function totalScore(paper: Paper): number {
   return paper.questions.reduce((sum, question) => sum + question.score, 0);
