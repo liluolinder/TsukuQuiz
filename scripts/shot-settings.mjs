@@ -29,7 +29,7 @@ const click = async (label) => {
 };
 
 // 题目导航：写作第一位
-await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await page.goto(`${BASE}/quiz?id=cet6-2026-06-set3-full`, { waitUntil: "networkidle2" });
 await wait(900);
 await page.screenshot({ path: path.join(OUT, "40-quiz-writing-first.png") });
 const navBtn = await page.evaluateHandle(

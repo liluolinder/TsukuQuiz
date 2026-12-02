@@ -150,7 +150,7 @@ await page.evaluate(async () => {
 });
 
 // ---------- 3) 材料题整组 + 词库填字母
-await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await page.goto(`${BASE}/quiz?id=cet6-2026-06-set3-full`, { waitUntil: "networkidle2" });
 await wait(900);
 const firstHeader = await page.evaluate(() => document.querySelector("header")?.innerText ?? "");
 check("写作排在第一位（无数字题号）", firstHeader.includes("写作") && !firstHeader.includes("第 31 题"), firstHeader.replace(/\s+/g, " "));
@@ -375,7 +375,7 @@ const libraryText = await page.evaluate(() => document.body.innerText);
 check("导入 .tsq 成功", libraryText.includes("测试卷 · 无解析"), "");
 await shot("07-library-imported");
 
-await page.goto(`${BASE}/papers/paper-no-explain/quiz`, { waitUntil: "networkidle2" });
+await page.goto(`${BASE}/quiz?id=paper-no-explain`, { waitUntil: "networkidle2" });
 await page.waitForSelector("textarea", { timeout: 20000 }).catch(() => {});
 const optionB = await page.evaluateHandle(
   () =>

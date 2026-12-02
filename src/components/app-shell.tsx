@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </svg>
         </Link>
         {NAV.map((item) => {
-          const active = item.href === "/" ? pathname === "/" || pathname.startsWith("/papers") : pathname.startsWith(item.href);
+          const active = item.href === "/" ? pathname === "/" || pathname.startsWith("/paper") || pathname.startsWith("/quiz") || pathname.startsWith("/result") : pathname.startsWith(item.href);
           return (
             <Link
               key={item.href}

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ContentBlocks,
   type ParagraphMark,
@@ -43,13 +43,12 @@ function statusOf(grade: QuestionGrade | undefined): {
   return { label: "错误", tone: "danger" };
 }
 
-export default function ResultPage() {
-  const params = useParams<{ id: string }>();
+function ResultPage() {
   const search = useSearchParams();
   const router = useRouter();
   const { ready, papers, attempts, settings, saveAttempt, startAttempt } = useStore();
 
-  const paperId = decodeURIComponent(params?.id ?? "");
+  const paperId = search.get("id") ?? "";
   const paper = useMemo(() => papers.find((item) => item.meta.id === paperId) ?? null, [papers, paperId]);
   const wanted = search.get("attempt");
   const source = useMemo(() => {
@@ -367,7 +366,7 @@ export default function ResultPage() {
   const retryAttempt = async () => {
     if (!paper) return;
     const created = await startAttempt(paper.meta.id);
-    router.push(`/papers/${encodeURIComponent(paper.meta.id)}/quiz?attempt=${created.id}`);
+    router.push(`/quiz?id=${encodeURIComponent(paper.meta.id)}&attempt=${created.id}`);
   };
 
   /* ------------------------------------------------------------ 滚动与切题 */
@@ -677,7 +676,7 @@ export default function ResultPage() {
     <div className="flex h-screen flex-col">
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-2.5">
         <Link
-          href={`/papers/${encodeURIComponent(paper.meta.id)}`}
+          href={`/paper?id=${encodeURIComponent(paper.meta.id)}`}
           className="rounded-lg border border-line px-2.5 py-1 text-[calc(12px*var(--fs))] text-muted transition hover:bg-surface-1 hover:text-body"
         >
           ← 返回
@@ -798,7 +797,7 @@ export default function ResultPage() {
         </span>
         <div className="ml-auto flex items-center gap-2">
           <Link
-            href={`/papers/${encodeURIComponent(paper.meta.id)}`}
+            href={`/paper?id=${encodeURIComponent(paper.meta.id)}`}
             className="rounded-lg border border-line px-3 py-1.5 text-[calc(12px*var(--fs))] text-muted transition hover:bg-surface-1 hover:text-body"
           >
             试卷详情
@@ -821,4 +820,12 @@ export default function ResultPage() {
 
 function Spacer() {
   return <span className="ml-auto" />;
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div className="px-7 py-6 text-[calc(13px*var(--fs))] text-faint">正在读取成绩…</div>}>
+      <ResultPage />
+    </Suspense>
+  );
 }

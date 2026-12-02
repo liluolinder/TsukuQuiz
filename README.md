@@ -88,3 +88,32 @@ docs/tsq-format.md        .tsq 文件格式（自原桌面版 FORMAT.md 迁移�
 - 设置：`meta` 里的 `settings`
 
 换浏览器或清站点数据会丢，用题库页的「导出」把试卷存成 `.tsq` 备份。
+
+## 部署到 GitHub Pages（Actions 部署，不用 gh-pages 分支）
+
+仓库里已经带好 `.github/workflows/deploy.yml`：push 到 `master`/`main` 后自动构建静态站点，
+用 `actions/upload-pages-artifact` + `actions/deploy-pages` 直接发布，**不会创建 gh-pages 分支**。
+
+1. 在仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**（只需一次）。
+2. push 代码（或手动跑一次 `Deploy to GitHub Pages` workflow）。
+3. 站点地址：`https://<用户名>.github.io/<仓库名>/`，本项目路由带 `basePath`，子路径访问正常。
+
+本地复现静态构建：
+
+```bash
+# 静态导出没有 Node 运行时，先摘掉 /api 路由
+mv src/app/api /tmp/api-backup
+GITHUB_PAGES=1 NEXT_PUBLIC_STATIC=1 NEXT_PUBLIC_BASE_PATH=/TsukuQuiz pnpm build   # → out/
+```
+
+在线静态版的差异：
+
+- 没有后端代理，所以 **AI 批改 / 本大题讲解 / 段落翻译不可用**（界面会提示，按钮禁用）；
+- 题库浏览、导入/导出 .tsq、刷题、自动判分、材料高亮批注、深浅色与字号都正常；
+- 试卷与作答记录仍然只存在浏览器 IndexedDB；样例卷从 `public/samples` 静态加载。
+- 需要 AI 功能：本地 `pnpm dev`（或 `pnpm build && pnpm start`）。
+
+## 字体许可
+
+- 中文 HarmonyOS Sans SC：见 [src/fonts/HARMONYOS_SANS_LICENSE.txt](src/fonts/HARMONYOS_SANS_LICENSE.txt)
+- 英文 JetBrains Mono：SIL Open Font License 1.1

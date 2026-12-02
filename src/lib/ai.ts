@@ -6,6 +6,13 @@ import { richTextText } from "./types";
 
 type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
+/** 纯静态部署（GitHub Pages）没有 /api 代理，AI 功能不可用。 */
+export const AI_AVAILABLE = process.env.NEXT_PUBLIC_STATIC !== "1";
+
+const STATIC_HINT =
+  "在线版（GitHub Pages）是纯静态站点，没有后端代理，AI 批改 / 讲解 / 翻译不可用。\n" +
+  "需要 AI 功能请在本地运行：pnpm install && pnpm dev（或 pnpm build && pnpm start）。";
+
 export type ActiveTarget = { provider: ModelProfile; model: string };
 
 /** 当前可用的模型服务；没配置或没启用时返回 null。 */
@@ -44,6 +51,7 @@ async function chatOnce(
   target: ActiveTarget,
   messages: ChatMessage[],
 ): Promise<string> {
+  if (!AI_AVAILABLE) throw new Error(STATIC_HINT);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Math.max(10, settings.timeoutSeconds) * 1000);
   try {
@@ -70,6 +78,7 @@ async function chatStream(
   messages: ChatMessage[],
   onDelta?: (delta: string, full: string) => void,
 ): Promise<string> {
+  if (!AI_AVAILABLE) throw new Error(STATIC_HINT);
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),

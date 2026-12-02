@@ -28,7 +28,7 @@ const click = async (label) => {
   return true;
 };
 
-await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await page.goto(`${BASE}/quiz?id=cet6-2026-06-set3-full`, { waitUntil: "networkidle2" });
 await wait(1200);
 await click("下一题");
 await wait(800);

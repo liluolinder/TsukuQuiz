@@ -14,7 +14,7 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await page.goto(`${BASE}/quiz?id=cet6-2026-06-set3-full`, { waitUntil: "networkidle2" });
 await wait(900);
 await page.screenshot({ path: path.join(OUT, "20-nav-paragraphs.png") });
 console.log("shot 20");

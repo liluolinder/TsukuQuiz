@@ -58,7 +58,7 @@ await page.screenshot({ path: path.join(OUT, "34-library-light.png") });
 console.log("shot 34");
 
 // 浅色下的做题页
-await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await page.goto(`${BASE}/quiz?id=cet6-2026-06-set3-full`, { waitUntil: "networkidle2" });
 await wait(900);
 await page.screenshot({ path: path.join(OUT, "35-quiz-light.png") });
 console.log("shot 35");

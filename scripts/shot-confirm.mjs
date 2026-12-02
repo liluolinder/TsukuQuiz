@@ -6,7 +6,7 @@ const OUT = "C:\\Project\\Web\\TsukuQuiz\\.scratch\\shots";
 const browser = await puppeteer.launch({ executablePath: EDGE, headless: true, args: ["--disable-gpu"], defaultViewport: { width: 1600, height: 1000 } });
 const page = await browser.newPage();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await page.goto(`${BASE}/quiz?id=cet6-2026-06-set3-full`, { waitUntil: "networkidle2" });
 await wait(900);
 const btn = await page.evaluateHandle(() => Array.from(document.querySelectorAll("button")).find((n) => (n.textContent ?? "").trim() === "交卷") ?? null);
 await btn.asElement()?.click();

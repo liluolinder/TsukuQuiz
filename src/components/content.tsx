@@ -74,6 +74,25 @@ export type ParagraphTranslation = {
   toggle: (blockIndex: number, text: string) => void;
 };
 
+/** 「Questions 46 to 50 are based on the following passage.」这类是说明，不是正文段落。 */
+function isPassageInstruction(text: string): boolean {
+  const value = text.trim();
+  if (!value) return false;
+  return (
+    /^questions?\s+\d+/i.test(value) ||
+    /^in this section\b/i.test(value) ||
+    /^the following\b/i.test(value) ||
+    /^read the (following|passage)/i.test(value) ||
+    /^you (should|are required)/i.test(value)
+  );
+}
+
+/** 「Passage One / Section C」这类是篇章标题。 */
+function isPassageHeading(text: string): boolean {
+  const value = text.trim();
+  return /^(passage|part|section)\s+([ivx]+|[a-z]|one|two|three|four)\b/i.test(value) && value.length <= 80;
+}
+
 /** 高亮底色的四种档位。 */
 const MARK_STYLES: Record<AnnotationColor, { bg: string; deco: string; dot: string }> = {
   accent: { bg: "bg-accent/30", deco: "decoration-accent/80", dot: "bg-accent" },
@@ -169,6 +188,26 @@ export function ContentBlocks({
                 题目说明 · Directions
               </div>
               <p className="text-[calc(12.5px*var(--fs))] leading-[1.75] text-muted">{block.text}</p>
+            </div>
+          );
+        }
+        if (boxed && block.kind === "paragraph" && isPassageHeading(block.text)) {
+          return (
+            <div
+              key={index}
+              className="px-1 pt-1 text-[calc(13px*var(--fs))] font-medium tracking-wide text-body/80"
+            >
+              {block.text.trim()}
+            </div>
+          );
+        }
+        if (boxed && block.kind === "paragraph" && isPassageInstruction(block.text)) {
+          return (
+            <div
+              key={index}
+              className="rounded-lg border border-dashed border-line px-3 py-2 text-[calc(12px*var(--fs))] leading-relaxed text-faint"
+            >
+              {block.text.trim()}
             </div>
           );
         }

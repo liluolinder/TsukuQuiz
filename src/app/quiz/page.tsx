@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { ContentBlocks, type ParagraphMark } from "@/components/content";
 import { QuestionNavigator } from "@/components/navigator";
@@ -66,13 +66,12 @@ function elementOf(node: Node | null): Element | null {
     : ((node.parentElement as Element | null) ?? null);
 }
 
-export default function QuizPage() {
-  const params = useParams<{ id: string }>();
+function QuizPage() {
   const search = useSearchParams();
   const router = useRouter();
   const { ready, papers, attempts, saveAttempt, startAttempt } = useStore();
 
-  const paperId = decodeURIComponent(params?.id ?? "");
+  const paperId = search.get("id") ?? "";
   const paper = useMemo(
     () => papers.find((item) => item.meta.id === paperId) ?? null,
     [papers, paperId],
@@ -161,7 +160,7 @@ export default function QuizPage() {
   useEffect(() => {
     if (paper && attempt && attempt.status !== "in_progress") {
       router.replace(
-        `/papers/${encodeURIComponent(paper.meta.id)}/result?attempt=${attempt.id}`,
+        `/result?id=${encodeURIComponent(paper.meta.id)}&attempt=${attempt.id}`,
       );
     }
   }, [attempt, paper, router]);
@@ -461,7 +460,7 @@ export default function QuizPage() {
     };
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await saveAttempt(next);
-    router.push(`/papers/${encodeURIComponent(paper.meta.id)}/result?attempt=${next.id}`);
+    router.push(`/result?id=${encodeURIComponent(paper.meta.id)}&attempt=${next.id}`);
   };
 
   if (!ready || !paper) {
@@ -479,7 +478,7 @@ export default function QuizPage() {
           title="正在准备作答…"
           hint="如果一直停在这里，回到详情页重新开始一次。"
           action={
-            <Link href={`/papers/${encodeURIComponent(paper.meta.id)}`} className="text-[calc(13px*var(--fs))] text-accent">
+            <Link href={`/paper?id=${encodeURIComponent(paper.meta.id)}`} className="text-[calc(13px*var(--fs))] text-accent">
               返回详情
             </Link>
           }
@@ -495,7 +494,7 @@ export default function QuizPage() {
   const header = (
     <header className="flex items-center gap-3 border-b border-line px-5 py-2.5">
       <Link
-        href={`/papers/${encodeURIComponent(paper.meta.id)}`}
+        href={`/paper?id=${encodeURIComponent(paper.meta.id)}`}
         className="rounded-lg border border-line px-2.5 py-1 text-[calc(12px*var(--fs))] text-muted transition hover:bg-surface-1 hover:text-body"
       >
         ← 返回
@@ -919,5 +918,13 @@ function ColorSwatches({
         </button>
       ))}
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div className="px-7 py-6 text-[calc(13px*var(--fs))] text-faint">正在载入试卷…</div>}>
+      <QuizPage />
+    </Suspense>
   );
 }

@@ -1,0 +1,62 @@
+name: Deploy to GitHub Pages
+
+# 从 Actions 直接部署到 GitHub Pages（artifact → deploy-pages），
+# 不创建、不使用 gh-pages 分支。
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Drop server-only API routes
+        # GitHub Pages 只有静态文件，/api/ai、/api/keys、/api/models 不可用；
+        # 在线版因此关闭 AI 功能（界面会提示），其余功能不受影响。
+        run: rm -rf src/app/api
+
+      - name: Build static export
+        env:
+          GITHUB_PAGES: "1"
+          NEXT_PUBLIC_STATIC: "1"
+          NEXT_PUBLIC_BASE_PATH: "/${{ github.event.repository.name }}"
+        run: pnpm build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

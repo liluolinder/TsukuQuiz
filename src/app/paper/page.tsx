@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { Badge, Button, EmptyState, Divider, ProgressBar } from "@/components/ui";
 import { attemptSummary, downloadPaper, useStore } from "@/lib/state";
 import { outlinePaths, totalScore } from "@/lib/tsq";
@@ -14,11 +15,11 @@ function formatTime(ms: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export default function PaperDetailPage() {
-  const params = useParams<{ id: string }>();
+function PaperDetailPage() {
+  const search = useSearchParams();
   const router = useRouter();
   const { papers, ready, attemptsOf, openAttempt, latestGraded, startAttempt } = useStore();
-  const paperId = decodeURIComponent(params?.id ?? "");
+  const paperId = search.get("id") ?? "";
   const paper = papers.find((item) => item.meta.id === paperId);
   const attempts = paper ? attemptsOf(paper.meta.id) : [];
   const open = paper ? openAttempt(paper.meta.id) : undefined;
@@ -56,10 +57,10 @@ export default function PaperDetailPage() {
   const begin = async (fresh: boolean) => {
     if (fresh || !open) {
       const attempt = await startAttempt(paper.meta.id);
-      router.push(`/papers/${encodeURIComponent(paper.meta.id)}/quiz?attempt=${attempt.id}`);
+      router.push(`/quiz?id=${encodeURIComponent(paper.meta.id)}&attempt=${attempt.id}`);
       return;
     }
-    router.push(`/papers/${encodeURIComponent(paper.meta.id)}/quiz?attempt=${open.id}`);
+    router.push(`/quiz?id=${encodeURIComponent(paper.meta.id)}&attempt=${open.id}`);
   };
 
   return (
@@ -96,7 +97,7 @@ export default function PaperDetailPage() {
               <Button onClick={() => void begin(true)}>重新开始</Button>
             ) : null}
             {graded ? (
-              <Button onClick={() => router.push(`/papers/${encodeURIComponent(paper.meta.id)}/result?attempt=${graded.id}`)}>
+              <Button onClick={() => router.push(`/result?id=${encodeURIComponent(paper.meta.id)}&attempt=${graded.id}`)}>
                 查看上次成绩
               </Button>
             ) : null}
@@ -194,8 +195,8 @@ export default function PaperDetailPage() {
                     <Link
                       href={
                         isGraded
-                          ? `/papers/${encodeURIComponent(paper.meta.id)}/result?attempt=${attempt.id}`
-                          : `/papers/${encodeURIComponent(paper.meta.id)}/quiz?attempt=${attempt.id}`
+                          ? `/result?id=${encodeURIComponent(paper.meta.id)}&attempt=${attempt.id}`
+                          : `/quiz?id=${encodeURIComponent(paper.meta.id)}&attempt=${attempt.id}`
                       }
                       className="flex items-center gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2 text-[calc(12.5px*var(--fs))] transition hover:border-line-strong hover:bg-surface-2"
                     >
@@ -217,5 +218,13 @@ export default function PaperDetailPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div className="px-7 py-6 text-[calc(13px*var(--fs))] text-faint">正在读取试卷…</div>}>
+      <PaperDetailPage />
+    </Suspense>
   );
 }

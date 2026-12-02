@@ -58,13 +58,13 @@ function PaperCard({ paper }: { paper: Paper }) {
 
       <div className="mt-auto flex items-center gap-2 pt-1">
         <Link
-          href={`/papers/${encodeURIComponent(paper.meta.id)}`}
+          href={`/paper?id=${encodeURIComponent(paper.meta.id)}`}
           className="inline-flex items-center gap-1.5 rounded-[10px] border border-transparent bg-accent px-3.5 py-2 text-[calc(13px*var(--fs))] font-medium text-on-accent transition hover:bg-[#93ecb9]"
         >
           {open ? "继续做题" : summary ? "再做一次" : "开始做题"}
         </Link>
         <Link
-          href={`/papers/${encodeURIComponent(paper.meta.id)}`}
+          href={`/paper?id=${encodeURIComponent(paper.meta.id)}`}
           className="rounded-[10px] border border-line px-3 py-2 text-[calc(12.5px*var(--fs))] text-muted transition hover:bg-surface-1 hover:text-body"
         >
           详情

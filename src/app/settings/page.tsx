@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Divider, Field, inputClass } from "@/components/ui";
-import { activeTarget, testConnection } from "@/lib/ai";
+import { AI_AVAILABLE, activeTarget, testConnection } from "@/lib/ai";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { useStore } from "@/lib/state";
 import type { ModelProfile, Settings } from "@/lib/storage";
@@ -73,6 +73,7 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
+    if (!AI_AVAILABLE) return;
     fetch("/api/keys")
       .then((response) => response.json())
       .then((payload: { ids?: string[] }) => setHostedIds(payload.ids ?? []))
@@ -150,7 +151,7 @@ export default function SettingsPage() {
     // 密钥托管到本地服务端（.data/keys.json），前端设置里不再保留明文
     const providers: ModelProfile[] = [];
     for (const provider of draft.providers) {
-      const typed = provider.apiKey.trim();
+      const typed = AI_AVAILABLE ? provider.apiKey.trim() : "";
       if (typed) {
         const response = await fetch("/api/keys", {
           method: "POST",
@@ -383,6 +384,14 @@ export default function SettingsPage() {
         </div>
       ) : (
         <>
+          {!AI_AVAILABLE ? (
+            <div className="rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-[calc(12.5px*var(--fs))] leading-relaxed text-warning">
+              当前是<strong>在线静态版</strong>（GitHub Pages）：没有后端代理，AI 批改 / 本大题讲解 / 段落翻译都不可用，
+              下方的服务配置只会在本地运行时生效。需要 AI 功能请在本地 `pnpm dev` 运行。
+              浏览题库、刷题、自动判分、材料高亮批注、深浅色和字号都正常。
+            </div>
+          ) : null}
+
           <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
             <aside className="card flex flex-col gap-2 p-3">
               <div className="flex items-center justify-between px-1">
@@ -554,7 +563,7 @@ export default function SettingsPage() {
                           size="sm"
                           kind="secondary"
                           onClick={() => void fetchModels()}
-                          disabled={fetchingModels}
+                          disabled={fetchingModels || !AI_AVAILABLE}
                         >
                           {fetchingModels ? "获取中…" : "一键获取模型"}
                         </Button>
@@ -619,7 +628,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button kind="secondary" onClick={() => void runTest()} disabled={testing}>
+                    <Button kind="secondary" onClick={() => void runTest()} disabled={testing || !AI_AVAILABLE}>
                       {testing ? "测试中…" : "测试连接"}
                     </Button>
                     {testResult ? (

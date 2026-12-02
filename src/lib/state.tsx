@@ -25,7 +25,11 @@ import {
   setFlag,
   type Settings,
 } from "./storage";
+import { AI_AVAILABLE } from "./ai";
 import type { Attempt, Paper, QuestionGrade } from "./types";
+
+/** 静态导出（GitHub Pages）部署在子路径，public 下的资源要带 basePath。 */
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const SAMPLE_FILES = [
   "cet6-2026-06-set3.tsq",
@@ -65,7 +69,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (seeded) return;
     for (const file of SAMPLE_FILES) {
       try {
-        const response = await fetch(`/samples/${file}`, { cache: "no-cache" });
+        const response = await fetch(`${BASE_PATH}/samples/${file}`, { cache: "no-cache" });
         if (!response.ok) continue;
         const text = await response.text();
         const parsed = parsePaperText(text);
@@ -94,7 +98,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAttempts(loadedAttempts);
         setSettings(loadedSettings);
         // 老数据迁移：本地还留着明文的服务密钥 → 托管到本地服务端，并从设置里清掉
-        const pending = loadedSettings.providers.filter((provider) => provider.apiKey.trim());
+        const pending = AI_AVAILABLE
+          ? loadedSettings.providers.filter((provider) => provider.apiKey.trim())
+          : [];
         if (pending.length > 0) {
           const hosted = await fetch("/api/keys")
             .then((response) => response.json())
