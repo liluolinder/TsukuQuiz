@@ -96,7 +96,9 @@ docs/tsq-format.md        .tsq 文件格式（自原桌面版 FORMAT.md 迁移�
 
 1. 在仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**（只需一次）。
 2. push 代码（或手动跑一次 `Deploy to GitHub Pages` workflow）。
-3. 站点地址：`https://<用户名>.github.io/<仓库名>/`，本项目路由带 `basePath`，子路径访问正常。
+3. 站点地址：`https://<用户名>.github.io/<仓库名>/`（若账号配了自定义域名，会重定向到自定义域下的同一路径）。
+
+当前线上地址：**https://blog.linderseline.cn/TsukuQuiz/**（等价 `https://liluolinder.github.io/TsukuQuiz/`）。
 
 本地复现静态构建：
 
