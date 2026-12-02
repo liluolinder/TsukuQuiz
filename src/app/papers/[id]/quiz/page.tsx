@@ -37,12 +37,12 @@ export default function QuizPage() {
   const cardRefs = useRef<Record<number, HTMLDivElement | null>>({});
   /* 左右分栏比例：材料占 30%（7:3），可拖分隔条调整并记住 */
   const splitRef = useRef<HTMLDivElement | null>(null);
-  const [split, setSplit] = useState(0.3);
+  const [split, setSplit] = useState(0.7);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("tsukuquiz.split");
     const value = saved ? Number.parseFloat(saved) : Number.NaN;
-    if (Number.isFinite(value)) setSplit(Math.min(0.6, Math.max(0.18, value)));
+    if (Number.isFinite(value)) setSplit(Math.min(0.82, Math.max(0.25, value)));
   }, []);
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export default function QuizPage() {
     document.body.style.userSelect = "none";
     const onMove = (moveEvent: PointerEvent) => {
       const ratio = (moveEvent.clientX - rect.left) / Math.max(1, rect.width);
-      setSplit(Math.min(0.6, Math.max(0.18, ratio)));
+      setSplit(Math.min(0.82, Math.max(0.25, ratio)));
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
@@ -163,6 +163,8 @@ export default function QuizPage() {
     if (!paper || !question?.materialId) return null;
     return paper.materials.find((item) => item.id === question.materialId) ?? null;
   }, [paper, question]);
+
+  const narrowPane = 1 - split < 0.45;
 
   const bank = useMemo(() => {
     if (!paper || siblings.length === 0) return [];
@@ -430,8 +432,8 @@ export default function QuizPage() {
 
             <div
               onPointerDown={beginSplitDrag}
-              onDoubleClick={() => setSplit(0.3)}
-              title="拖动调整左右宽度（双击恢复 7:3）"
+              onDoubleClick={() => setSplit(0.7)}
+              title="拖动调整左右宽度（双击恢复 材料 70% / 题目 30%）"
               className="group relative w-[7px] shrink-0 cursor-col-resize select-none border-x border-transparent bg-black/20 transition hover:bg-accent/10"
             >
               <span className="absolute left-1/2 top-1/2 h-10 w-px -translate-x-1/2 -translate-y-1/2 bg-line-strong transition group-hover:bg-accent/70" />
@@ -466,6 +468,7 @@ export default function QuizPage() {
                         question={item}
                         index={position}
                         answer={attempt.answers[item.id]}
+                        narrow={narrowPane}
                         current={position === index}
                         cardRef={(element) => {
                           cardRefs.current[position] = element;

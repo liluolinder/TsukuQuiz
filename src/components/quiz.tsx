@@ -110,10 +110,12 @@ export function QuestionChips({
 function ChoiceAnswer({
   question,
   answer,
+  narrow,
   onChange,
 }: {
   question: Question;
   answer: AnswerValue | undefined;
+  narrow?: boolean;
   onChange: (next: AnswerValue) => void;
 }) {
   const selected = answer?.kind === "choices" ? answer.values : [];
@@ -126,7 +128,11 @@ function ChoiceAnswer({
   // 选项多、内容短（如段落匹配 A–P 段）时用网格，避免长列表刷屏
   const compact =
     question.options.length > 6 || texts.every((text) => text.trim().length <= 12);
-  const columns = question.options.length > 12 ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6" : "grid-cols-2 sm:grid-cols-4";
+  const columns = narrow
+    ? "grid-cols-2"
+    : question.options.length > 12
+      ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
+      : "grid-cols-2 sm:grid-cols-4";
 
   const toggle = (optionId: string) => {
     if (multiple) {
@@ -314,6 +320,7 @@ export function QuestionCard({
   index,
   answer,
   current,
+  narrow,
   cardRef,
   onAnswer,
   onFocus,
@@ -322,6 +329,7 @@ export function QuestionCard({
   index: number;
   answer: AnswerValue | undefined;
   current: boolean;
+  narrow?: boolean;
   cardRef?: (element: HTMLDivElement | null) => void;
   onAnswer: (next: AnswerValue) => void;
   onFocus: () => void;
@@ -350,7 +358,7 @@ export function QuestionCard({
 
       <div className="mt-3">
         {question.type === "single_choice" || question.type === "multiple_choice" ? (
-          <ChoiceAnswer question={question} answer={answer} onChange={onAnswer} />
+          <ChoiceAnswer question={question} answer={answer} narrow={narrow} onChange={onAnswer} />
         ) : question.type === "true_false" ? (
           <JudgeAnswer answer={answer} onChange={onAnswer} />
         ) : question.type === "fill_blank" ? (
