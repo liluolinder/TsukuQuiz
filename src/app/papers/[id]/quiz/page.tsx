@@ -128,6 +128,16 @@ export default function QuizPage() {
     };
   }, []);
 
+  /* 交卷确认：Esc 收回 */
+  useEffect(() => {
+    if (!confirmSubmit) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmSubmit(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmSubmit]);
+
   /* 离开页面/刷新前把最后一次作答落库（防抖窗口内关页面不会丢） */
   const latestAttempt = useRef<Attempt | null>(null);
   useEffect(() => {
@@ -391,19 +401,38 @@ export default function QuizPage() {
     </footer>
   );
 
-  const confirmCard = confirmSubmit ? (
-    <div className="rounded-xl border border-warning/30 bg-warning/8 px-4 py-3">
-      <div className="text-[13px] text-warning">还有 {unanswered} 题未作答</div>
-      <div className="mt-1 text-[11.5px] text-faint">
-        可以先补完再交卷；直接交卷时未作答的题按 0 分计。
-      </div>
-      <div className="mt-2 flex items-center gap-2">
-        <Button kind="danger" size="sm" onClick={() => void submit()}>
-          确定交卷
-        </Button>
-        <Button kind="ghost" size="sm" onClick={() => setConfirmSubmit(false)}>
-          继续作答
-        </Button>
+  /* 交卷确认：浮在底部操作栏上方，不塞进题目列表 */
+  const confirmOverlay = confirmSubmit ? (
+    <div className="fixed inset-0 z-40">
+      <button
+        type="button"
+        aria-label="继续作答"
+        onClick={() => setConfirmSubmit(false)}
+        className="absolute inset-x-0 bottom-[56px] top-0 cursor-default bg-black/40 backdrop-blur-[1px]"
+      />
+      <div className="pointer-events-none absolute inset-x-0 bottom-[66px] flex justify-center px-4">
+        <div className="pointer-events-auto flex w-full max-w-xl items-start gap-3 rounded-xl border border-warning/35 bg-panel-2/95 px-4 py-3 shadow-[0_26px_60px_-26px_rgba(0,0,0,.95)] backdrop-blur">
+          <span className="mt-[2px] grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-warning/30 bg-warning/12 text-warning">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M12 9v5M12 17h.01" />
+              <path d="M10.3 4.3 2.6 18a1.6 1.6 0 0 0 1.4 2.4h16a1.6 1.6 0 0 0 1.4-2.4L13.7 4.3a1.6 1.6 0 0 0-2.8 0Z" />
+            </svg>
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium text-warning">还有 {unanswered} 题未作答</div>
+            <div className="mt-1 text-[11.5px] text-faint">
+              可以先补完再交卷；直接交卷时未作答的题按 0 分计。
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button kind="ghost" size="sm" onClick={() => setConfirmSubmit(false)}>
+              继续作答
+            </Button>
+            <Button kind="danger" size="sm" onClick={() => void submit()}>
+              确定交卷
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   ) : null;
@@ -480,7 +509,6 @@ export default function QuizPage() {
                       />
                     );
                   })}
-                  {confirmCard}
                 </div>
               </div>
             </section>
@@ -496,7 +524,6 @@ export default function QuizPage() {
                 onAnswer={(value) => setAnswer(question.id, value)}
                 onFocus={() => undefined}
               />
-              {confirmCard}
               <p className="text-[11px] text-faint">
                 提示：主观题（简答/论述）交卷后由配置好的模型服务批改；未配置时按评分要点做关键词降级批改。
               </p>
@@ -505,6 +532,7 @@ export default function QuizPage() {
         )}
       </div>
       {footer}
+      {confirmOverlay}
       {navOpen ? (
         <QuestionNavigator
           paper={paper}

@@ -1,0 +1,16 @@
+import path from "node:path";
+import puppeteer from "puppeteer-core";
+const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const BASE = "http://127.0.0.1:3100";
+const OUT = "C:\\Project\\Web\\TsukuQuiz\\.scratch\\shots";
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: true, args: ["--disable-gpu"], defaultViewport: { width: 1600, height: 1000 } });
+const page = await browser.newPage();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await page.goto(`${BASE}/papers/cet6-2026-06-set3-full/quiz`, { waitUntil: "networkidle2" });
+await wait(900);
+const btn = await page.evaluateHandle(() => Array.from(document.querySelectorAll("button")).find((n) => (n.textContent ?? "").trim() === "交卷") ?? null);
+await btn.asElement()?.click();
+await wait(600);
+await page.screenshot({ path: path.join(OUT, "23-confirm.png") });
+console.log("shot 23");
+await browser.close();
