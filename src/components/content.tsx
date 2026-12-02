@@ -74,40 +74,53 @@ export function ContentBlocks({
   content: RichText;
   boxed?: boolean;
 }) {
+  // 材料正文每个段落一个淡色框 + 序号：自带 A)/B) 的用原字母，否则 1 2 3…
+  let paragraphIndex = 0;
   return (
     <div className="flex flex-col gap-2">
-      {content.blocks.map((block, index) =>
-        block.kind === "paragraph" && isDirections(block.text) ? (
-          <div
-            key={index}
-            className="rounded-lg border border-info/20 bg-info/8 px-3.5 py-2.5"
-          >
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-info">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 8h.01M11 12h1v4h1" strokeLinecap="round" />
-              </svg>
-              题目说明 · Directions
+      {content.blocks.map((block, index) => {
+        if (block.kind === "paragraph" && isDirections(block.text)) {
+          return (
+            <div key={index} className="rounded-lg border border-info/20 bg-info/8 px-3.5 py-2.5">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-info">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 8h.01M11 12h1v4h1" strokeLinecap="round" />
+                </svg>
+                题目说明 · Directions
+              </div>
+              <p className="text-[12.5px] leading-[1.75] text-muted">{block.text}</p>
             </div>
-            <p className="text-[12.5px] leading-[1.75] text-muted">{block.text}</p>
-          </div>
-        ) : boxed && block.kind === "paragraph" ? (
-          <p
-            key={index}
-            className="rounded-lg border px-3.5 py-2.5 text-[14px] leading-[1.85] whitespace-pre-wrap text-body/92"
-            style={{
-              borderColor: `rgba(${PARAGRAPH_TONES[index % PARAGRAPH_TONES.length]},0.22)`,
-              background: `linear-gradient(180deg, rgba(${
-                PARAGRAPH_TONES[index % PARAGRAPH_TONES.length]
-              },0.09), rgba(${PARAGRAPH_TONES[index % PARAGRAPH_TONES.length]},0.035))`,
-            }}
-          >
-            {block.text}
-          </p>
-        ) : (
-          <BlockView key={index} block={block} />
-        ),
-      )}
+          );
+        }
+        if (boxed && block.kind === "paragraph") {
+          paragraphIndex += 1;
+          const matched = block.text.match(/^\(?([A-Za-z])\)[\s.、:：]+/);
+          const label = matched ? matched[1].toUpperCase() : String(paragraphIndex);
+          const body = matched ? block.text.slice(matched[0].length) : block.text;
+          const tone = PARAGRAPH_TONES[paragraphIndex % PARAGRAPH_TONES.length];
+          return (
+            <div
+              key={index}
+              className="flex gap-2.5 rounded-lg border px-3 py-2.5"
+              style={{
+                borderColor: `rgba(${tone},0.22)`,
+                background: `linear-gradient(180deg, rgba(${tone},0.09), rgba(${tone},0.035))`,
+              }}
+            >
+              <span
+                className="mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[10.5px] font-medium"
+                style={{ borderColor: `rgba(${tone},0.45)`, color: `rgb(${tone})` }}
+                title={matched ? `段落 ${label}` : `第 ${label} 段`}
+              >
+                {label}
+              </span>
+              <p className="flex-1 text-[14px] leading-[1.85] whitespace-pre-wrap text-body/92">{body}</p>
+            </div>
+          );
+        }
+        return <BlockView key={index} block={block} />;
+      })}
     </div>
   );
 }

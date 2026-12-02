@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { ContentBlocks } from "@/components/content";
+import { QuestionNavigator } from "@/components/navigator";
 import { QuestionCard, QuestionChips, WordBank, questionNumber } from "@/components/quiz";
 import { Badge, Button, EmptyState, ProgressBar } from "@/components/ui";
 import { gradeObjective } from "@/lib/grading";
@@ -28,6 +29,7 @@ export default function QuizPage() {
   const [index, setIndex] = useState(0);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [notice, setNotice] = useState("");
+  const [navOpen, setNavOpen] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const creating = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -324,6 +326,22 @@ export default function QuizPage() {
           <span className="text-[11px] text-faint">· 共 {total} 题 · 已答 {answeredCount} 题</span>
           {flagged ? <Badge tone="warning">已标记</Badge> : null}
           <span className="ml-auto truncate text-[11px] text-faint">{paper.meta.title}</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setNavOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-white/4 px-2.5 py-1 text-[11.5px] text-muted transition hover:border-line-strong hover:bg-white/6 hover:text-body"
+              title="打开题目导航"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              题目导航
+            </button>
+          </div>
         </div>
         <ProgressBar value={total ? answeredCount / total : 0} height={4} />
       </div>
@@ -484,6 +502,15 @@ export default function QuizPage() {
         )}
       </div>
       {footer}
+      {navOpen ? (
+        <QuestionNavigator
+          paper={paper}
+          attempt={attempt}
+          current={index}
+          onSelect={(target) => goTo(target)}
+          onClose={() => setNavOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
