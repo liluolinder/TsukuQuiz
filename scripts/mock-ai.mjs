@@ -8,6 +8,10 @@ const TEACH_TEXT =
   "mock 解析：1) 题干翻译：这句话的意思是「你偏好多大的缓冲距离」。2) 选项翻译：A 查明 B 缓冲 C 相关 D 渴望……" +
   "3) 解题步骤：定位句 → 同义替换 → 得出答案 B。4) 易错点：statistics 是复数，被 a 排除。";
 
+const TRANSLATION_TEXT =
+  "【译】在一个温暖的十月早晨，丹尼尔·阿戈克在苏丹南部瓦尼约克的学校里又迎来了令人失望的一天。" +
+  "他原本计划教学生电脑技能，却因为柴油发电机不可靠、所在地区没有市政电网而被迫取消课程。";
+
 const server = http.createServer((request, response) => {
   if (request.method === "GET" && (request.url ?? "").includes("/models")) {
     response.setHeader("content-type", "application/json");
@@ -30,10 +34,11 @@ const server = http.createServer((request, response) => {
     const prompt = messages.map((message) => message.content ?? "").join("\n");
     const ids = [...prompt.matchAll(/"questionId"\s*:\s*"([^"]+)"/g)].map((match) => match[1]);
     const isOverview = prompt.includes("本大题解题总纲");
+    const isTranslation = prompt.includes("只输出译文");
     const isGrading = prompt.includes("请批改下面") || prompt.includes("批改下面");
 
     if (body.stream) {
-      const text = isOverview ? OVERVIEW_TEXT : TEACH_TEXT;
+      const text = isTranslation ? TRANSLATION_TEXT : isOverview ? OVERVIEW_TEXT : TEACH_TEXT;
       response.writeHead(200, {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-cache",

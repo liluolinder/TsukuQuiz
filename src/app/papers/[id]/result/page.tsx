@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ContentBlocks } from "@/components/content";
+import { ContentBlocks, type ParagraphTranslation } from "@/components/content";
 import { QuestionNavigator } from "@/components/navigator";
 import { QuestionChips, isNumericLabel, questionNumber } from "@/components/quiz";
 import { Badge, Button, ScoreRing } from "@/components/ui";
-import { activeTarget, aiAnalyzeSection, aiExplainQuestion, aiGradeSubjectives } from "@/lib/ai";
+import {
+  activeTarget,
+  aiAnalyzeSection,
+  aiExplainQuestion,
+  aiGradeSubjectives,
+  translateParagraph,
+} from "@/lib/ai";
 import { expectedDisplay, gradeObjective, heuristicGrade } from "@/lib/grading";
 import { useStore } from "@/lib/state";
 import { groupQuestionsByOutline, totalScore } from "@/lib/tsq";
@@ -61,14 +67,14 @@ export default function ResultPage() {
 
   /* 左右分栏（与答题页共用同一个比例偏好） */
   const splitRef = useRef<HTMLDivElement | null>(null);
-  const [split, setSplit] = useState(0.7);
+  const [split, setSplit] = useState(0.5);
   useEffect(() => {
-    const saved = window.localStorage.getItem("tsukuquiz.split");
+    const saved = window.localStorage.getItem("tsukuquiz.review-split");
     const value = saved ? Number.parseFloat(saved) : Number.NaN;
     if (Number.isFinite(value)) setSplit(Math.min(0.82, Math.max(0.25, value)));
   }, []);
   useEffect(() => {
-    window.localStorage.setItem("tsukuquiz.split", String(split));
+    window.localStorage.setItem("tsukuquiz.review-split", String(split));
   }, [split]);
   const beginSplitDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     const container = splitRef.current;
@@ -265,6 +271,55 @@ export default function ResultPage() {
     }
   };
 
+  /* 段落翻译：点一下展开（首次触发 AI 翻译），再点收起 */
+  const [translationOpen, setTranslationOpen] = useState<Record<string, boolean>>({});
+  const [translationLive, setTranslationLive] = useState<Record<string, string>>({});
+  const [translationBusy, setTranslationBusy] = useState<Record<string, boolean>>({});
+
+  const toggleTranslation = async (blockIndex: number, text: string) => {
+    if (!attempt || !material) return;
+    const key = `${material.id}:${blockIndex}`;
+    if (translationOpen[key]) {
+      setTranslationOpen((current) => ({ ...current, [key]: false }));
+      return;
+    }
+    setTranslationOpen((current) => ({ ...current, [key]: true }));
+    const stored = (attempt.paragraphTranslations ?? {})[key];
+    if (stored) return;
+    if (!target) {
+      setMessage("先在设置里配置并启用模型服务，才能生成段落译文。");
+      return;
+    }
+    setTranslationBusy((current) => ({ ...current, [key]: true }));
+    try {
+      const result = await translateParagraph(settings, target, text, (_delta, full) =>
+        setTranslationLive((current) => ({ ...current, [key]: full })),
+      );
+      const next: Attempt = {
+        ...attempt,
+        paragraphTranslations: {
+          ...(attempt.paragraphTranslations ?? {}),
+          [key]: result.trim(),
+        },
+      };
+      setAttempt(next);
+      await saveAttempt(next);
+    } catch (failure) {
+      setMessage(`段落翻译失败：${failure instanceof Error ? failure.message : String(failure)}`);
+    } finally {
+      setTranslationBusy((current) => {
+        const copy = { ...current };
+        delete copy[key];
+        return copy;
+      });
+      setTranslationLive((current) => {
+        const copy = { ...current };
+        delete copy[key];
+        return copy;
+      });
+    }
+  };
+
   const retryGrading = async () => {
     if (!attempt) return;
     started.current = true;
@@ -348,7 +403,7 @@ export default function ResultPage() {
     ? currentGroup.items.reduce((sum, item) => sum + item.question.score, 0)
     : 0;
 
-  const renderCard = (question: Question, position: number) => {
+  const renderCard = (question: Question, position: number, hideStem = false) => {
     const grade = attempt.grades[question.id];
     const status = statusOf(grade);
     const note = grade?.aiNote ?? noteLive[question.id] ?? "";
@@ -377,12 +432,14 @@ export default function ResultPage() {
           <Spacer />
         </div>
 
-        <div className="mt-2.5">
-          <ContentBlocks content={question.stem} />
-        </div>
+        {hideStem ? null : (
+          <div className="mt-2.5">
+            <ContentBlocks content={question.stem} />
+          </div>
+        )}
 
-        {/* 作答框：你的答案 / 标准答案 */}
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {/* 作答框：你的答案在上、标准答案在下 */}
+        <div className="mt-3 flex flex-col gap-2">
           <div className="rounded-xl border border-line bg-field px-3 py-2">
             <div className="text-[calc(10.5px*var(--fs))] text-faint">你的答案</div>
             <div className="mt-1 whitespace-pre-wrap text-[calc(12.5px*var(--fs))] text-body/90">
@@ -471,6 +528,15 @@ export default function ResultPage() {
     ? (attempt.sectionOverviews ?? {})[currentGroup.id] ?? sectionLive[currentGroup.id] ?? ""
     : "";
   const sectionMessage = currentGroup ? sectionStatus[currentGroup.id] ?? "" : "";
+
+  const translationProps: ParagraphTranslation = {
+    isOpen: (blockIndex) => Boolean(translationOpen[`${material?.id ?? ""}:${blockIndex}`]),
+    text: (blockIndex) => {
+      const key = `${material?.id ?? ""}:${blockIndex}`;
+      return translationLive[key] ?? (attempt.paragraphTranslations ?? {})[key];
+    },
+    toggle: (blockIndex, value) => void toggleTranslation(blockIndex, value),
+  };
 
   const groupHeader = currentGroup ? (
     <div className="flex flex-col gap-2 border-b border-line bg-panel/95 px-4 py-2.5 backdrop-blur-sm">
@@ -581,49 +647,51 @@ export default function ResultPage() {
       </header>
 
       <div ref={splitRef} className="flex min-h-0 flex-1">
-        {material ? (
-          <>
-            <section className="flex min-w-0 flex-col" style={{ flex: `0 0 ${split * 100}%` }}>
-              <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-                <span className="truncate text-[calc(12.5px*var(--fs))] font-medium text-body">
-                  {material.title || "阅读材料"}
-                </span>
-              </div>
-              <div ref={materialRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-                <div className="rounded-2xl border border-line bg-surface-1 p-3">
-                  <ContentBlocks content={material.content} boxed />
-                </div>
-              </div>
-            </section>
-
-            <div
-              onPointerDown={beginSplitDrag}
-              onDoubleClick={() => setSplit(0.7)}
-              title="拖动调整左右宽度（双击恢复 材料 70% / 题目 30%）"
-              className="group relative w-[7px] shrink-0 cursor-col-resize select-none border-x border-transparent bg-surface-1 transition hover:bg-accent/10"
-            >
-              <span className="absolute left-1/2 top-1/2 h-10 w-px -translate-x-1/2 -translate-y-1/2 bg-line-strong transition group-hover:bg-accent/70" />
+        <section className="flex min-w-0 flex-col" style={{ flex: `0 0 ${split * 100}%` }}>
+          <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
+            <span className="truncate text-[calc(12.5px*var(--fs))] font-medium text-body">
+              {material ? material.title || "阅读材料" : "题目"}
+            </span>
+            {material ? (
+              <span className="text-[calc(10.5px*var(--fs))] text-faint">
+                {Object.values(translationBusy).some(Boolean)
+                  ? "译文生成中…"
+                  : "点段落可展开 / 收起中文译文"}
+              </span>
+            ) : (
+              <span className="text-[calc(10.5px*var(--fs))] text-faint">左侧题目 · 右侧作答与解析</span>
+            )}
+          </div>
+          <div ref={materialRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            <div className="rounded-2xl border border-line bg-surface-1 p-3">
+              {material ? (
+                <ContentBlocks content={material.content} boxed translation={translationProps} />
+              ) : (
+                <ContentBlocks content={currentQuestion.stem} />
+              )}
             </div>
+          </div>
+        </section>
 
-            <section className="flex min-w-0 flex-1 flex-col">
-              {groupHeader}
-              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-                <div className="flex flex-col gap-3">
-                  {(currentGroup?.items ?? []).map((item) => renderCard(item.question, item.index))}
-                </div>
-              </div>
-            </section>
-          </>
-        ) : (
-          <section className="flex min-w-0 flex-1 flex-col">
-            {groupHeader}
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-              <div className="mx-auto flex max-w-3xl flex-col gap-3">
-                {(currentGroup?.items ?? []).map((item) => renderCard(item.question, item.index))}
-              </div>
+        <div
+          onPointerDown={beginSplitDrag}
+          onDoubleClick={() => setSplit(0.7)}
+          title="拖动调整左右宽度（双击恢复 材料 70% / 题目 30%）"
+          className="group relative w-[7px] shrink-0 cursor-col-resize select-none border-x border-transparent bg-surface-1 transition hover:bg-accent/10"
+        >
+          <span className="absolute left-1/2 top-1/2 h-10 w-px -translate-x-1/2 -translate-y-1/2 bg-line-strong transition group-hover:bg-accent/70" />
+        </div>
+
+        <section className="flex min-w-0 flex-1 flex-col">
+          {groupHeader}
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            <div className="flex flex-col gap-3">
+              {(currentGroup?.items ?? [])
+                .filter((item) => (material ? true : item.index === index))
+                .map((item) => renderCard(item.question, item.index, !material))}
             </div>
-          </section>
-        )}
+          </div>
+        </section>
       </div>
 
       <footer className="flex items-center gap-2 border-t border-line px-5 py-2.5">

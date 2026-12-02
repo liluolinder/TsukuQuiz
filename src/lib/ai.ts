@@ -369,6 +369,28 @@ export async function aiAnalyzeSection(
   return { overview: overview.trim(), notes };
 }
 
+/** 阅读材料某一段的翻译（流式）。 */
+export async function translateParagraph(
+  settings: Settings,
+  target: ActiveTarget,
+  text: string,
+  onDelta?: (delta: string, full: string) => void,
+): Promise<string> {
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content:
+        "你是英语翻译老师。把下面这段英文翻译成准确、通顺的现代汉语：忠实原意、保留逻辑与语气，" +
+        "长句按中文习惯拆分，人名地名用通用译名。只输出译文本身，不要英文原文、不要解释、不要加标题。",
+    },
+    { role: "user", content: text },
+  ];
+  const raw = await chatStream(settings, target, messages, onDelta);
+  const trimmed = unwrapText(raw).trim();
+  if (!trimmed) throw new Error("模型没有返回译文");
+  return trimmed;
+}
+
 /** 联通性测试：发一句最短的请求。 */
 export async function testConnection(
   settings: Settings,

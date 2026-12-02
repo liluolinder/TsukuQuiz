@@ -231,6 +231,30 @@ const blankText = await page.evaluate(() => document.body.innerText);
 check("标准答案收敛成 B（buffer）", blankText.includes("B（buffer）"), "");
 await shot("06b-result-blank");
 
+// 段落翻译：默认不显示，点一下展开 AI 译文，再点收起
+const paragraph = await page.$("[data-paragraph]");
+const beforeTranslate = await page.evaluate(
+  () => (document.querySelector("[data-paragraph]")?.innerText ?? "").includes("【译】"),
+);
+await paragraph?.click();
+await page
+  .waitForFunction(
+    () => (document.querySelector("[data-paragraph]")?.innerText ?? "").includes("【译】"),
+    { timeout: 20000 },
+  )
+  .catch(() => {});
+const afterTranslate = await page.evaluate(
+  () => (document.querySelector("[data-paragraph]")?.innerText ?? "").includes("【译】"),
+);
+check("段落译文展开", !beforeTranslate && afterTranslate);
+await shot("06b2-result-translation");
+await paragraph?.click();
+await wait(400);
+const collapsed = await page.evaluate(
+  () => !(document.querySelector("[data-paragraph]")?.innerText ?? "").includes("【译】"),
+);
+check("段落译文收起", collapsed);
+
 // 结果页与答题页同构：作答框 / 解析默认全部展开
 
 // 本大题解析（大题总评 + 逐题分析）
@@ -280,14 +304,15 @@ await wait(600);
 await clickText("确定交卷");
 await page.waitForFunction(() => location.pathname.endsWith("/result"), { timeout: 20000 });
 await wait(1500);
-const testRow = await page.evaluateHandle(
+// 无材料的大题：一次显示一题，先切到第 2 题（论述题）再看 AI 批改
+const testChip = await page.evaluateHandle(
   () =>
-    Array.from(document.querySelectorAll("article button")).find((node) =>
-      (node.textContent ?? "").includes("论述题"),
+    Array.from(document.querySelectorAll("button")).find(
+      (node) => (node.textContent ?? "").trim().startsWith("2"),
     ) ?? null,
 );
-await testRow.asElement()?.click();
-await wait(400);
+await testChip.asElement()?.click();
+await wait(500);
 const testResultText = await page.evaluate(() => document.body.innerText);
 check("新试卷 AI 批改主观题", testResultText.includes("mock 批改"), "");
 await shot("08-import-result");

@@ -110,6 +110,8 @@ export type Attempt = {
   grades: Record<string, QuestionGrade>;
   /** 各大题的 AI 分析（key = 大纲节点 id）。 */
   sectionOverviews?: Record<string, string>;
+  /** 阅读材料段落译文（key = `${materialId}:${blockIndex}`）。 */
+  paragraphTranslations?: Record<string, string>;
 };
 
 export type ValidationIssue = {

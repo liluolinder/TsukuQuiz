@@ -66,13 +66,23 @@ const PARAGRAPH_TONES = [
   "118,203,214",
 ];
 
+/** 段落翻译的显示状态（阅读材料用）：点一下展开译文，再点收起。 */
+export type ParagraphTranslation = {
+  isOpen: (blockIndex: number, text: string) => boolean;
+  text: (blockIndex: number, text: string) => string | undefined;
+  toggle: (blockIndex: number, text: string) => void;
+};
+
 /** 题目/材料内容：Directions 段渲染成「题目说明」卡片，与正文区分。 */
 export function ContentBlocks({
   content,
   boxed = false,
+  translation,
 }: {
   content: RichText;
   boxed?: boolean;
+  /** 传了就给材料段落加「点开译文」能力（解析页用）。 */
+  translation?: ParagraphTranslation;
 }) {
   // 材料正文每个段落一个淡色框 + 序号：自带 A)/B) 的用原字母，否则 1 2 3…
   let paragraphIndex = 0;
@@ -99,23 +109,51 @@ export function ContentBlocks({
           const label = matched ? matched[1].toUpperCase() : String(paragraphIndex);
           const body = matched ? block.text.slice(matched[0].length) : block.text;
           const tone = PARAGRAPH_TONES[paragraphIndex % PARAGRAPH_TONES.length];
+          const canTranslate = Boolean(translation);
+          const open = canTranslate ? translation!.isOpen(index, body) : false;
+          const translated = canTranslate ? translation!.text(index, body) : undefined;
           return (
             <div
               key={index}
-              className="flex gap-2.5 rounded-lg border px-3 py-2.5"
+              data-paragraph={index}
+              onClick={canTranslate ? () => translation!.toggle(index, body) : undefined}
+              className={`flex flex-col gap-1.5 rounded-lg border px-3 py-2.5 ${
+                canTranslate ? "cursor-pointer transition hover:brightness-110" : ""
+              }`}
               style={{
                 borderColor: `rgba(${tone},0.22)`,
                 background: `linear-gradient(180deg, rgba(${tone},0.09), rgba(${tone},0.035))`,
               }}
+              title={canTranslate ? (open ? "点击收起译文" : "点击查看本段译文") : undefined}
             >
-              <span
-                className="mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(10.5px*var(--fs))] font-medium"
-                style={{ borderColor: `rgba(${tone},0.45)`, color: `rgb(${tone})` }}
-                title={matched ? `段落 ${label}` : `第 ${label} 段`}
-              >
-                {label}
-              </span>
-              <p className="flex-1 text-[calc(14px*var(--fs))] leading-[1.85] whitespace-pre-wrap text-body/92">{body}</p>
+              <div className="flex gap-2.5">
+                <span
+                  className="mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(10.5px*var(--fs))] font-medium"
+                  style={{ borderColor: `rgba(${tone},0.45)`, color: `rgb(${tone})` }}
+                  title={matched ? `段落 ${label}` : `第 ${label} 段`}
+                >
+                  {label}
+                </span>
+                <p className="flex-1 whitespace-pre-wrap text-[calc(14px*var(--fs))] leading-[1.85] text-body/92">
+                  {body}
+                </p>
+                {canTranslate ? (
+                  <span
+                    className="mt-[1px] shrink-0 self-start rounded-md border px-1.5 py-0.5 text-[calc(10px*var(--fs))]"
+                    style={{ borderColor: `rgba(${tone},0.4)`, color: `rgb(${tone})` }}
+                  >
+                    {open ? "收起" : "译"}
+                  </span>
+                ) : null}
+              </div>
+              {open ? (
+                <div className="rounded-md border border-dashed border-line-strong bg-field/60 px-2.5 py-1.5">
+                  <span className="text-[calc(10px*var(--fs))] text-faint">译文</span>
+                  <p className="mt-0.5 whitespace-pre-wrap text-[calc(13px*var(--fs))] leading-[1.8] text-muted">
+                    {translated ?? "翻译中…"}
+                  </p>
+                </div>
+              ) : null}
             </div>
           );
         }
