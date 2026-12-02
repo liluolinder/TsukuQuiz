@@ -1,5 +1,7 @@
 import http from "node:http";
 
+const WORD_ZH = { buffer: "缓冲", potential: "潜在", proximity: "距离", rigid: "刻板的", trait: "特质" };
+
 /** 本地 mock 模型服务：支持非流式 JSON、流式 SSE（讲解）与模型列表，用于端到端验证。 */
 const OVERVIEW_TEXT =
   "mock 本大题分析：这一大题考词义辨析与上下文搭配。1) 先通读全段抓主线，按空格前后判断词性；" +
@@ -11,8 +13,30 @@ const TEACH_TEXT =
 const TRANSLATION_TEXT =
   "【译】在一个温暖的十月早晨，丹尼尔·阿戈克在苏丹南部瓦尼约克的学校里又迎来了令人失望的一天。" +
   "他原本计划教学生电脑技能，却因为柴油发电机不可靠、所在地区没有市政电网而被迫取消课程。";
+function translationText(prompt) {
+  const match = prompt.match(/__\d{1,3}__ = ([A-Za-z][A-Za-z\-']*)（([A-Za-z])）/);
+  if (!match) return TRANSLATION_TEXT;
+  const word = WORD_ZH[match[1].toLowerCase()] ?? match[1];
+  return `【译】想象一下，你和一位陌生人坐在沙发上。你会坐得离对方多近？事实证明，你偏好多大的${word}区域，可能很能说明你的性格。`;
+}
 
 const server = http.createServer((request, response) => {
+  // 模拟密钥无效：用来验证错误提示
+  if ((request.headers.authorization ?? "").includes("bad-key")) {
+    response.writeHead(401, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({
+        error: {
+          code: "invalid_api_key",
+          message: "invalid or missing OmniGate API key",
+          param: null,
+          type: "invalid_request_error",
+        },
+      }),
+    );
+    return;
+  }
+
   if (request.method === "GET" && (request.url ?? "").includes("/models")) {
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify({ data: [{ id: "mock-1" }, { id: "mock-2" }] }));
@@ -34,11 +58,11 @@ const server = http.createServer((request, response) => {
     const prompt = messages.map((message) => message.content ?? "").join("\n");
     const ids = [...prompt.matchAll(/"questionId"\s*:\s*"([^"]+)"/g)].map((match) => match[1]);
     const isOverview = prompt.includes("本大题解题总纲");
-    const isTranslation = prompt.includes("只输出译文");
+    const isTranslation = prompt.includes("英语翻译老师");
     const isGrading = prompt.includes("请批改下面") || prompt.includes("批改下面");
 
     if (body.stream) {
-      const text = isTranslation ? TRANSLATION_TEXT : isOverview ? OVERVIEW_TEXT : TEACH_TEXT;
+      const text = isTranslation ? translationText(prompt) : isOverview ? OVERVIEW_TEXT : TEACH_TEXT;
       response.writeHead(200, {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-cache",

@@ -82,8 +82,12 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 const errors = [];
+// 故意探测的 4xx/5xx（缺密钥、上游 401）会让浏览器记一条网络错误，过滤掉
+const IGNORED_CONSOLE = /status of (400|401|403|404|502) \(/;
 page.on("console", (message) => {
-  if (message.type() === "error") errors.push(message.text());
+  if (message.type() === "error" && !IGNORED_CONSOLE.test(message.text())) {
+    errors.push(message.text());
+  }
 });
 page.on("pageerror", (error) => errors.push(error.message));
 
@@ -239,7 +243,7 @@ const beforeTranslate = await page.evaluate(
 await paragraph?.click();
 await page
   .waitForFunction(
-    () => (document.querySelector("[data-paragraph]")?.innerText ?? "").includes("【译】"),
+    () => (document.querySelector("[data-paragraph]")?.innerText ?? "").includes("缓冲区域"),
     { timeout: 20000 },
   )
   .catch(() => {});
@@ -247,6 +251,14 @@ const afterTranslate = await page.evaluate(
   () => (document.querySelector("[data-paragraph]")?.innerText ?? "").includes("【译】"),
 );
 check("段落译文展开", !beforeTranslate && afterTranslate);
+const answerInTranslation = await page.evaluate(() => {
+  const text = document.querySelector("[data-paragraph]")?.innerText ?? "";
+  return { hasWord: text.includes("缓冲区域"), hasLetter: text.includes("（B）") };
+});
+check(
+  "译文直接填入答案词（不带字母）",
+  answerInTranslation.hasWord && !answerInTranslation.hasLetter,
+);
 await shot("06b2-result-translation");
 await paragraph?.click();
 await wait(400);
@@ -331,6 +343,62 @@ await wait(400);
 await shot("10-settings");
 const settingsText = await page.evaluate(() => document.body.innerText);
 check("设置页读到已配置服务", settingsText.includes("Mock 模型"), "");
+
+// 错误提示：缺密钥 / 上游 401 / 顶部通知
+const missingKey = await page.evaluate(async () => {
+  const response = await fetch("/api/ai", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      protocol: "openai",
+      baseUrl: "https://example.invalid/v1",
+      model: "whatever",
+      providerId: "no-such-provider",
+      messages: [{ role: "user", content: "hi" }],
+    }),
+  });
+  return { status: response.status, payload: await response.json() };
+});
+check(
+  "缺密钥时给出可操作提示",
+  String(missingKey.payload?.error ?? "").includes("API Key"),
+  `status=${missingKey.status}`,
+);
+
+const badKey = await page.evaluate(async () => {
+  const response = await fetch("/api/ai", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      protocol: "openai",
+      baseUrl: "http://127.0.0.1:3210/v1",
+      apiKey: "bad-key",
+      providerId: "no-such-provider",
+      model: "mock-1",
+      messages: [{ role: "user", content: "hi" }],
+    }),
+  });
+  return { status: response.status, payload: await response.json() };
+});
+check(
+  "上游 401 时提示重新保存密钥",
+  String(badKey.payload?.error ?? "").includes("API Key 无效"),
+  `status=${badKey.status}`,
+);
+
+await page.evaluate(() => {
+  window.dispatchEvent(
+    new CustomEvent("tsukuquiz:notice", {
+      detail: { kind: "error", text: "mock 通知：测试错误提示" },
+    }),
+  );
+});
+await wait(300);
+const toastSeen = await page.evaluate(() =>
+  document.body.innerText.includes("mock 通知：测试错误提示"),
+);
+check("错误以顶部通知显示", toastSeen);
+await shot("10c-notice");
 
 // 一键获取模型
 const providerBtn = await page.evaluateHandle(

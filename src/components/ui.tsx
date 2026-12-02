@@ -114,9 +114,29 @@ export function ScoreRing({
           strokeDasharray={`${circumference * ratio} ${circumference}`}
         />
       </svg>
-      <div className="absolute flex flex-col items-center">
-        <span className="text-[calc(26px*var(--fs))] font-semibold leading-none text-body">{Math.round(score * 10) / 10}</span>
-        <span className="mt-1 text-[calc(11px*var(--fs))] text-faint">/ {total} 分</span>
+      <div
+        className="absolute flex flex-col items-center justify-center"
+        style={{ width: Math.max(20, size - stroke * 2 - 6) }}
+      >
+        <span
+          className="font-semibold leading-none text-body tabular-nums"
+          style={{
+            fontSize: Math.max(11, Math.round(size * 0.27)),
+            letterSpacing: -0.5,
+          }}
+        >
+          {Number.isInteger(score) ? score : Math.round(score * 10) / 10}
+        </span>
+        <span
+          className="whitespace-nowrap text-faint tabular-nums"
+          style={{
+            fontSize: Math.max(7, Math.round(size * 0.1)),
+            marginTop: Math.max(2, Math.round(size * 0.02)),
+          }}
+        >
+          / {total}
+          {size >= 96 ? " 分" : ""}
+        </span>
       </div>
     </div>
   );

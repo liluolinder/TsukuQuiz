@@ -193,11 +193,18 @@ export async function aiGradeSubjectives(
     });
   if (items.length === 0) return [];
 
-  const system =
-    "你是严格的大学英语六级/考研级阅卷老师。按每题给出的参考答案与评分要点给学生作答打分，" +
-    "分数精确到 0.5，不得超过满分；反馈用中文，指出扣分点和可改进处。" +
-    '只输出严格 JSON：{"grades":[{"questionId":"字符串","score":数字,"correct":布尔,"feedback":"字符串"}]}，不要输出其它内容。';
-  const user = `请批改下面 ${items.length} 道主观题：\n${JSON.stringify(items, null, 2)}`;
+  const system = [
+    "你是大学英语六级（CET-6）阅卷老师，负责批改写作、翻译等主观题。",
+    "评分依据是【题目要求】和【评分要点/评分标准】，不是照参考答案逐词比对：",
+    "1) 参考答案只是「一种可行表达」。学生只要意思正确、切题、语法正确、达到字数或信息覆盖要求，就应得相应分数；措辞、句式、结构与范文不同不扣分。",
+    "2) 只有这些情况才扣分：跑题或偏离题目要求；漏译/漏写关键信息点；语法或词汇错误影响理解；字数明显不足（如写作少于 150 词）；逐句照抄题干；中英混杂、中式英语严重。",
+    "3) 评分维度：写作看内容（切题、要点、展开）· 结构（分段、连贯）· 语言（语法、词汇、句式）· 字数与格式；翻译看信息完整（无漏译/误译）· 表达通顺（无中式英语、无语法错误）· 用词准确。",
+    "4) 先按维度分别判断，再合成一个分数（可精确到 0.5，不超过满分）；反馈里明确说明扣分属于「内容 / 结构 / 语言 / 字数」哪一类，引用学生原句说明问题，最后给 1–2 条可执行改进建议。不要罗列「范文有而学生没有」的表达。",
+    '只输出严格 JSON：{"grades":[{"questionId":"字符串","score":数字,"correct":布尔,"feedback":"字符串"}]}，不要输出其它内容。',
+  ].join("\n");
+  const user =
+    `请按题目要求与评分标准批改下面 ${items.length} 道主观题（参考答案仅供参考，不作为唯一标准）：\n` +
+    JSON.stringify(items, null, 2);
   const text = await chatOnce(settings, target, [
     { role: "system", content: system },
     { role: "user", content: user },
@@ -369,21 +376,31 @@ export async function aiAnalyzeSection(
   return { overview: overview.trim(), notes };
 }
 
-/** 阅读材料某一段的翻译（流式）。 */
+export type ParagraphBlank = { no: string; word: string; letter: string };
+
+/** 阅读材料某一段的翻译（流式）；有空格时按答案把词填进译文。 */
 export async function translateParagraph(
   settings: Settings,
   target: ActiveTarget,
   text: string,
+  blanks: ParagraphBlank[] = [],
   onDelta?: (delta: string, full: string) => void,
 ): Promise<string> {
+  const withBlanks = blanks.filter((blank) => blank.word);
+  const system = withBlanks.length
+    ? "你是英语翻译老师。把下面这段英文翻译成准确、通顺的现代汉语：忠实原意、保留逻辑与语气，长句按中文习惯拆分。" +
+      "原文里的 __26__ 这类是题目挖的空：请把给定的答案词译成恰当的中文后直接写进译文，句子要读起来自然连贯。" +
+      "例如 __26__ = buffer（B）时，译文应写成「你偏好多大的缓冲区域」，不要保留 __26__，不要出现选项字母或英文原词，不要加括号或脚注。"
+    : "你是英语翻译老师。把下面这段英文翻译成准确、通顺的现代汉语：忠实原意、保留逻辑与语气，" +
+      "长句按中文习惯拆分，人名地名用通用译名。只输出译文本身，不要英文原文、不要解释、不要加标题。";
+  const user = withBlanks.length
+    ? `原文：\n${text}\n\n空格答案：\n${withBlanks
+        .map((blank) => `__${blank.no}__ = ${blank.word}${blank.letter ? `（${blank.letter}）` : ""}`)
+        .join("\n")}`
+    : text;
   const messages: ChatMessage[] = [
-    {
-      role: "system",
-      content:
-        "你是英语翻译老师。把下面这段英文翻译成准确、通顺的现代汉语：忠实原意、保留逻辑与语气，" +
-        "长句按中文习惯拆分，人名地名用通用译名。只输出译文本身，不要英文原文、不要解释、不要加标题。",
-    },
-    { role: "user", content: text },
+    { role: "system", content: system },
+    { role: "user", content: user },
   ];
   const raw = await chatStream(settings, target, messages, onDelta);
   const trimmed = unwrapText(raw).trim();

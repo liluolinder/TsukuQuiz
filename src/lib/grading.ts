@@ -189,6 +189,25 @@ export function questionStemText(question: Question): string {
   return richTextText(question.stem);
 }
 
+/** 填空题单个空的答案（词 + 选项字母），段落翻译填答案时用。 */
+export function expectedBlankAnswer(question: Question): { word: string; letter: string } {
+  if (question.type !== "fill_blank") return { word: "", letter: "" };
+  const lines = question.reference.text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const alternatives = (lines[0] ?? "")
+    .split("||")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const letter = alternatives.find((item) => /^[A-Za-z]$/.test(item)) ?? "";
+  const word =
+    alternatives.find((item) => item.length > 1 && /^[A-Za-z][A-Za-z\-\' ]*$/.test(item)) ??
+    alternatives[0] ??
+    "";
+  return { word, letter: letter.toUpperCase() };
+}
+
 /** 标准答案的展示文本：选词填空把「buffer||B||B)」收敛成「B（buffer）」。 */
 export function expectedDisplay(question: Question): string {
   if (question.type === "fill_blank") {

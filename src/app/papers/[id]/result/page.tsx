@@ -13,14 +13,17 @@ import {
   aiExplainQuestion,
   aiGradeSubjectives,
   translateParagraph,
+  type ParagraphBlank,
 } from "@/lib/ai";
-import { expectedDisplay, gradeObjective, heuristicGrade } from "@/lib/grading";
+import { expectedBlankAnswer, expectedDisplay, gradeObjective, heuristicGrade } from "@/lib/grading";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import { useStore } from "@/lib/state";
 import { groupQuestionsByOutline, totalScore } from "@/lib/tsq";
 import {
   QUESTION_TYPE_LABEL,
   answerDisplay,
   isObjective,
+  richTextText,
   type Attempt,
   type Question,
   type QuestionGrade,
@@ -99,6 +102,20 @@ export default function ResultPage() {
     window.addEventListener("pointerup", onUp);
   };
 
+  // 空号（第 26 空）→ 答案词与选项字母：段落翻译时把答案填进译文
+  const blankAnswers = useMemo(() => {
+    const map = new Map<string, { word: string; letter: string }>();
+    if (!paper) return map;
+    for (const question of paper.questions) {
+      const stem = richTextText(question.stem);
+      const matched = stem.match(/第\s*(\d{1,3})\s*[空题]/);
+      if (!matched) continue;
+      const answer = expectedBlankAnswer(question);
+      if (answer.word) map.set(matched[1], answer);
+    }
+    return map;
+  }, [paper]);
+
   const groups = useMemo(() => (paper ? groupQuestionsByOutline(paper) : []), [paper]);
   const groupIndexById = useMemo(() => {
     const map = new Map<number, number>();
@@ -145,9 +162,9 @@ export default function ResultPage() {
           setMessage("AI 批改完成");
           return;
         } catch (failure) {
-          setMessage(
-            `AI 批改失败：${failure instanceof Error ? failure.message : String(failure)}；已改用关键词降级判分。`,
-          );
+          const detail = failure instanceof Error ? failure.message : String(failure);
+          setMessage(`AI 批改失败：${detail}；已改用关键词降级判分。`);
+          notifyError(`AI 批改失败\n${detail}`);
         }
       }
       for (const question of subjective) {
@@ -225,8 +242,11 @@ export default function ResultPage() {
       setAttempt(next);
       await saveAttempt(next);
       setMessage(`「${group.title}」讲解完成：解题总纲 + ${questions.length} 道题的详细解析`);
+      notifySuccess(`「${group.title}」讲解完成`);
     } catch (failure) {
-      setMessage(`本大题解析失败：${failure instanceof Error ? failure.message : String(failure)}`);
+      const detail = failure instanceof Error ? failure.message : String(failure);
+      setMessage(`本大题解析失败：${detail}`);
+      notifyError(`本大题解析失败\n${detail}`);
     } finally {
       setSectionBusy("");
       setSectionStatus((current) => {
@@ -267,7 +287,9 @@ export default function ResultPage() {
       setMessage("讲解已生成");
     } catch (failure) {
       setPhase("error");
-      setMessage(`生成讲解失败：${failure instanceof Error ? failure.message : String(failure)}`);
+      const detail = failure instanceof Error ? failure.message : String(failure);
+      setMessage(`生成讲解失败：${detail}`);
+      notifyError(`生成讲解失败\n${detail}`);
     }
   };
 
@@ -278,7 +300,17 @@ export default function ResultPage() {
 
   const toggleTranslation = async (blockIndex: number, text: string) => {
     if (!attempt || !material) return;
-    const key = `${material.id}:${blockIndex}`;
+    // 该段里出现的 __26__ 这类空 → 对应答案（词 + 字母）
+    const blanks = Array.from(text.matchAll(/__(\d{1,3})__/g))
+      .map((matched) => {
+        const answer = blankAnswers.get(matched[1]);
+        return answer && answer.word
+          ? { no: matched[1], word: answer.word, letter: answer.letter }
+          : null;
+      })
+      .filter((item): item is ParagraphBlank => item !== null);
+    const signature = blanks.map((item) => `${item.no}=${item.word}`).join(",");
+    const key = `${material.id}:${blockIndex}:t3:${signature || "v0"}`;
     if (translationOpen[key]) {
       setTranslationOpen((current) => ({ ...current, [key]: false }));
       return;
@@ -292,7 +324,7 @@ export default function ResultPage() {
     }
     setTranslationBusy((current) => ({ ...current, [key]: true }));
     try {
-      const result = await translateParagraph(settings, target, text, (_delta, full) =>
+      const result = await translateParagraph(settings, target, text, blanks, (_delta, full) =>
         setTranslationLive((current) => ({ ...current, [key]: full })),
       );
       const next: Attempt = {
@@ -305,7 +337,9 @@ export default function ResultPage() {
       setAttempt(next);
       await saveAttempt(next);
     } catch (failure) {
-      setMessage(`段落翻译失败：${failure instanceof Error ? failure.message : String(failure)}`);
+      const detail = failure instanceof Error ? failure.message : String(failure);
+      setMessage(`段落翻译失败：${detail}`);
+      notifyError(`段落翻译失败\n${detail}`);
     } finally {
       setTranslationBusy((current) => {
         const copy = { ...current };
@@ -457,9 +491,17 @@ export default function ResultPage() {
         {/* 作答框下面：反馈 + 解析 + AI 讲解 */}
         <div className="mt-2.5 flex flex-col gap-2">
           {grade?.feedback ? (
-            <div className="text-[calc(12.5px*var(--fs))] leading-relaxed text-muted">
-              <span className="text-faint">反馈：</span>
-              {grade.feedback}
+            <div className="rounded-lg border border-line bg-surface-1 px-3 py-2">
+              <div className="mb-1 flex items-center gap-1.5 text-[calc(10.5px*var(--fs))] text-muted">
+                批改反馈
+                <span className="text-faint">
+                  （{grade.source === "ai" ? "AI 按题目要求与评分标准" : "自动判分"} ·{" "}
+                  {Math.round(grade.score * 10) / 10}/{grade.fullScore} 分）
+                </span>
+              </div>
+              <div className="whitespace-pre-wrap text-[calc(12.5px*var(--fs))] leading-relaxed text-muted">
+                {grade.feedback}
+              </div>
             </div>
           ) : null}
 
@@ -529,10 +571,24 @@ export default function ResultPage() {
     : "";
   const sectionMessage = currentGroup ? sectionStatus[currentGroup.id] ?? "" : "";
 
+  const translationKeys = new Map<number, string>();
+  if (material) {
+    material.content.blocks.forEach((block, index) => {
+      if (block.kind !== "paragraph") return;
+      const blanks = Array.from(block.text.matchAll(/__(\d{1,3})__/g))
+        .map((matched) => {
+          const answer = blankAnswers.get(matched[1]);
+          return answer && answer.word ? `${matched[1]}=${answer.word}` : "";
+        })
+        .filter(Boolean);
+      translationKeys.set(index, `${material.id}:${index}:t3:${blanks.join(",") || "v0"}`);
+    });
+  }
+
   const translationProps: ParagraphTranslation = {
-    isOpen: (blockIndex) => Boolean(translationOpen[`${material?.id ?? ""}:${blockIndex}`]),
+    isOpen: (blockIndex) => Boolean(translationOpen[translationKeys.get(blockIndex) ?? ""]),
     text: (blockIndex) => {
-      const key = `${material?.id ?? ""}:${blockIndex}`;
+      const key = translationKeys.get(blockIndex) ?? "";
       return translationLive[key] ?? (attempt.paragraphTranslations ?? {})[key];
     },
     toggle: (blockIndex, value) => void toggleTranslation(blockIndex, value),

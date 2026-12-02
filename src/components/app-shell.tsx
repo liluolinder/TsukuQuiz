@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { NoticeHost } from "@/components/notice-host";
 import type { ReactNode } from "react";
 import { useStore } from "@/lib/state";
 
@@ -82,6 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+      <NoticeHost />
     </div>
   );
 }

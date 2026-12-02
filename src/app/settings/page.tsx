@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Divider, Field, inputClass } from "@/components/ui";
 import { activeTarget, testConnection } from "@/lib/ai";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import { useStore } from "@/lib/state";
 import type { ModelProfile, Settings } from "@/lib/storage";
 import {
@@ -158,7 +159,9 @@ export default function SettingsPage() {
         });
         if (!response.ok) {
           const payload = (await response.json().catch(() => ({}))) as { error?: string };
-          setTestResult({ ok: false, message: `保存密钥失败：${payload.error ?? response.status}` });
+          const detail = `保存密钥失败：${payload.error ?? response.status}`;
+          setTestResult({ ok: false, message: detail });
+          notifyError(detail);
           return;
         }
       }
@@ -174,6 +177,7 @@ export default function SettingsPage() {
     setHostedIds(ids);
     setSaved(true);
     setTestResult(null);
+    notifySuccess("设置已保存（密钥已托管到本地服务端）");
   };
 
   /* 一键获取模型：读服务的 /models（或 /v1/models），把 id 填进模型列表 */
@@ -212,10 +216,9 @@ export default function SettingsPage() {
       setModelFetch({ ok: true, message: `已获取 ${models.length} 个模型，记着点右上角「保存设置」` });
       setSaved(false);
     } catch (failure) {
-      setModelFetch({
-        ok: false,
-        message: failure instanceof Error ? failure.message : String(failure),
-      });
+      const detail = failure instanceof Error ? failure.message : String(failure);
+      setModelFetch({ ok: false, message: detail });
+      notifyError(`获取模型失败\n${detail}`);
     } finally {
       setFetchingModels(false);
     }
@@ -233,10 +236,9 @@ export default function SettingsPage() {
       const reply = await testConnection(draft, target);
       setTestResult({ ok: true, message: `连通成功，模型回复：${reply.slice(0, 60)}` });
     } catch (failure) {
-      setTestResult({
-        ok: false,
-        message: failure instanceof Error ? failure.message : String(failure),
-      });
+      const detail = failure instanceof Error ? failure.message : String(failure);
+      setTestResult({ ok: false, message: detail });
+      notifyError(`连接测试失败\n${detail}`);
     } finally {
       setTesting(false);
     }
@@ -411,6 +413,13 @@ export default function SettingsPage() {
                       <span className="flex w-full items-center gap-1.5 text-[calc(12.5px*var(--fs))] text-body">
                         <span className="truncate">{provider.displayName || provider.id}</span>
                         {isCurrent ? <Badge tone="accent">当前</Badge> : null}
+                        {!hostedIds.includes(provider.id) &&
+                        !provider.apiKey.trim() &&
+                        !/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?/i.test(
+                          provider.baseUrl,
+                        ) ? (
+                          <Badge tone="danger">缺密钥</Badge>
+                        ) : null}
                       </span>
                       <span className="w-full truncate text-[calc(10.5px*var(--fs))] text-faint">
                         {provider.protocol === "anthropic" ? "Anthropic" : "OpenAI 兼容"} ·{" "}

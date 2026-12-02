@@ -58,9 +58,20 @@ export async function POST(request: NextRequest): Promise<Response> {
   const baseUrl = (body.baseUrl ?? "").trim();
   if (!baseUrl) return Response.json({ error: "未配置 Base URL" }, { status: 400 });
 
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?/i.test(baseUrl);
   const endpoint = modelsEndpoint(protocol, baseUrl);
   const providerId = (body.providerId ?? "").trim();
-  const apiKey = (providerId ? await getServerKey(providerId) : undefined) ?? (body.apiKey ?? "").trim();
+  const apiKey =
+    (providerId ? await getServerKey(providerId) : undefined) ?? (body.apiKey ?? "").trim();
+  if (!apiKey && !isLocal) {
+    return Response.json(
+      {
+        error:
+          "没有找到这个模型服务的 API Key：请先填好 API Key 并点「保存设置」（密钥会托管到本地服务端），再获取模型列表。",
+      },
+      { status: 400 },
+    );
+  }
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (protocol === "anthropic") {
     if (apiKey) headers["x-api-key"] = apiKey;
@@ -76,7 +87,13 @@ export async function POST(request: NextRequest): Promise<Response> {
     const raw = await upstream.text();
     if (!upstream.ok) {
       return Response.json(
-        { error: `上游返回 ${upstream.status}：${raw.slice(0, 400) || upstream.statusText}` },
+        {
+          error:
+            `上游返回 ${upstream.status}：${raw.slice(0, 400) || upstream.statusText}` +
+            (upstream.status === 401 || upstream.status === 403
+              ? "\n（提示：API Key 无效或已过期）"
+              : ""),
+        },
         { status: 502 },
       );
     }

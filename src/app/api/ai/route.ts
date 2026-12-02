@@ -91,6 +91,20 @@ export async function POST(request: NextRequest): Promise<Response> {
   const hostedKey = providerId ? await getServerKey(providerId) : undefined;
   const apiKey = hostedKey ?? (body.apiKey ?? "").trim();
 
+  // 非本机服务必须带密钥；缺了就直接说清楚，别让上游回一个看不懂的 401
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?/i.test(baseUrl);
+  if (!apiKey && !isLocal) {
+    return Response.json(
+      {
+        error:
+          `没有找到这个模型服务的 API Key（${providerId || "未指定服务"}）。\n` +
+          "请到「设置 → AI 设置」重新填写 API Key 并点「保存设置」，密钥会托管到本地服务端；" +
+          "如果刚才换过浏览器/清过缓存，需要重新填一次。",
+      },
+      { status: 400 },
+    );
+  }
+
   const endpoint = resolveEndpoint(protocol, baseUrl);
   const headers: Record<string, string> = { "content-type": "application/json" };
   let payload: Record<string, unknown>;
@@ -147,7 +161,13 @@ export async function POST(request: NextRequest): Promise<Response> {
       clearTimeout(timeout);
       const detail = (await upstream.text().catch(() => "")).slice(0, 600);
       return Response.json(
-        { error: `上游返回 ${upstream.status}：${detail || upstream.statusText}` },
+        {
+          error:
+            `上游返回 ${upstream.status}：${detail || upstream.statusText}` +
+            (upstream.status === 401 || upstream.status === 403
+              ? "\n（提示：API Key 无效或已过期，请到「设置 → AI 设置」重新保存密钥）"
+              : ""),
+        },
         { status: 502 },
       );
     }
@@ -214,7 +234,13 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!upstream.ok) {
       const detail = raw.slice(0, 600);
       return Response.json(
-        { error: `上游返回 ${upstream.status}：${detail || upstream.statusText}` },
+        {
+          error:
+            `上游返回 ${upstream.status}：${detail || upstream.statusText}` +
+            (upstream.status === 401 || upstream.status === 403
+              ? "\n（提示：API Key 无效或已过期，请到「设置 → AI 设置」重新保存密钥）"
+              : ""),
+        },
         { status: 502 },
       );
     }
