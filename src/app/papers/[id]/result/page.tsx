@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ContentBlocks, type ParagraphTranslation } from "@/components/content";
+import {
+  ContentBlocks,
+  type ParagraphMark,
+  type ParagraphTranslation,
+} from "@/components/content";
 import { QuestionNavigator } from "@/components/navigator";
 import { QuestionChips, isNumericLabel, questionNumber } from "@/components/quiz";
 import { Badge, Button, ScoreRing } from "@/components/ui";
@@ -585,6 +589,23 @@ export default function ResultPage() {
     });
   }
 
+  // 答题时做的高亮/批注，解析页只读展示（点击不会误触段落翻译）
+  const annotationMarks: Record<number, ParagraphMark[]> = {};
+  if (material) {
+    for (const annotation of attempt.annotations ?? []) {
+      if (annotation.scope !== material.id) continue;
+      const list = annotationMarks[annotation.blockIndex] ?? [];
+      list.push({
+        id: annotation.id,
+        start: annotation.start,
+        end: annotation.end,
+        hasNote: Boolean(annotation.note),
+        color: annotation.color,
+      });
+      annotationMarks[annotation.blockIndex] = list;
+    }
+  }
+
   const translationProps: ParagraphTranslation = {
     isOpen: (blockIndex) => Boolean(translationOpen[translationKeys.get(blockIndex) ?? ""]),
     text: (blockIndex) => {
@@ -721,7 +742,13 @@ export default function ResultPage() {
           <div ref={materialRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
             <div className="rounded-2xl border border-line bg-surface-1 p-3">
               {material ? (
-                <ContentBlocks content={material.content} boxed translation={translationProps} />
+                <ContentBlocks
+                  content={material.content}
+                  boxed
+                  annotationScope={material.id}
+                  marks={annotationMarks}
+                  translation={translationProps}
+                />
               ) : (
                 <ContentBlocks content={currentQuestion.stem} />
               )}

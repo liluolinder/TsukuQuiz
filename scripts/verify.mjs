@@ -167,6 +167,83 @@ const firstInput = await page.$eval('input[placeholder^="填写选项字母"]', 
 check("点词条填入选项字母", firstInput === "A", `value=${firstInput}`);
 await shot("03-wordbank-letter");
 
+// 材料标注：选中 → 高亮 / 批注，并随作答记录保存
+const selectRange = async (blockIndex, from, to) =>
+  page.evaluate(
+    ({ index, start, end }) => {
+      const paragraph = document.querySelectorAll("[data-block]")[index];
+      if (!paragraph) return 0;
+      const nodes = [];
+      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node) {
+        nodes.push(node);
+        node = walker.nextNode();
+      }
+      let cursor = 0;
+      let startNode = null;
+      let startOffset = 0;
+      let endNode = null;
+      let endOffset = 0;
+      for (const textNode of nodes) {
+        const length = textNode.textContent?.length ?? 0;
+        if (!startNode && start <= cursor + length) {
+          startNode = textNode;
+          startOffset = Math.max(0, start - cursor);
+        }
+        if (!endNode && end <= cursor + length) {
+          endNode = textNode;
+          endOffset = Math.max(0, end - cursor);
+        }
+        cursor += length;
+      }
+      if (!startNode || !endNode) return 0;
+      const range = document.createRange();
+      range.setStart(startNode, startOffset);
+      range.setEnd(endNode, endOffset);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      paragraph.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      return selection.toString().trim().length;
+    },
+    { index: blockIndex, start: from, end: to },
+  );
+
+const selectedLength = await selectRange(0, 0, 24);
+await wait(300);
+const highlightClicked = await clickText("高亮");
+await wait(400);
+const markCount = await page.evaluate(
+  () => document.querySelectorAll("mark[data-annotation-id]").length,
+);
+check("选中文字后可以高亮", selectedLength > 0 && highlightClicked && markCount > 0, `marks=${markCount}`);
+await shot("03b-annotation-highlight");
+
+const noteSelected = await selectRange(0, 30, 60);
+await wait(300);
+await clickText("批注");
+await wait(250);
+const noteBox = await page.$("textarea");
+await noteBox?.click();
+await page.keyboard.type("mock 批注：这里是定位句");
+await clickText("保存批注");
+await wait(500);
+const noteMarks = await page.evaluate(() => ({
+  marks: document.querySelectorAll("mark[data-annotation-id]").length,
+  note: document.body.innerText.includes("处标注"),
+}));
+check("可以给选中文字加批注", noteSelected > 0 && noteMarks.marks >= 2 && noteMarks.note, `marks=${noteMarks.marks}`);
+await shot("03c-annotation-note");
+
+const quizUrl = page.url();
+await page.goto(quizUrl, { waitUntil: "networkidle2" });
+await wait(1400);
+const persistedMarks = await page.evaluate(
+  () => document.querySelectorAll("mark[data-annotation-id]").length,
+);
+check("标注随作答记录保存", persistedMarks >= 2, `marks=${persistedMarks}`);
+
 // ---------- 4) 段落匹配：网格选项 + 选 E（从第 26 题点 10 次"下一题"到第 36 题）
 for (let step = 0; step < 10; step += 1) {
   await clickText("下一题");

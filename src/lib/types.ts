@@ -95,6 +95,24 @@ export type QuestionGrade = {
   aiNote?: string;
 };
 
+/** 高亮颜色（对应四种底色）。 */
+export type AnnotationColor = "accent" | "warning" | "info" | "danger";
+
+/** 材料上的高亮 / 批注（按字符区间存，重新排版也不会错位）。 */
+export type TextAnnotation = {
+  id: string;
+  /** 内容作用域：材料 id */
+  scope: string;
+  /** 内容块下标（material.content.blocks[index]） */
+  blockIndex: number;
+  start: number;
+  end: number;
+  text: string;
+  note?: string;
+  color?: AnnotationColor;
+  createdAt: number;
+};
+
 export type AttemptStatus = "in_progress" | "submitted" | "graded";
 
 export type Attempt = {
@@ -112,6 +130,8 @@ export type Attempt = {
   sectionOverviews?: Record<string, string>;
   /** 阅读材料段落译文（key = `${materialId}:${blockIndex}`）。 */
   paragraphTranslations?: Record<string, string>;
+  /** 答题时在材料上做的高亮 / 批注。 */
+  annotations?: TextAnnotation[];
 };
 
 export type ValidationIssue = {

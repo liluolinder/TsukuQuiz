@@ -1,6 +1,7 @@
 "use client";
 
-import type { Block, RichText } from "@/lib/types";
+import type { ReactNode } from "react";
+import type { AnnotationColor, Block, RichText } from "@/lib/types";
 
 function isDirections(text: string): boolean {
   const value = text.trim().toLowerCase();
@@ -73,16 +74,84 @@ export type ParagraphTranslation = {
   toggle: (blockIndex: number, text: string) => void;
 };
 
+/** 高亮底色的四种档位。 */
+const MARK_STYLES: Record<AnnotationColor, { bg: string; deco: string; dot: string }> = {
+  accent: { bg: "bg-accent/30", deco: "decoration-accent/80", dot: "bg-accent" },
+  warning: { bg: "bg-warning/30", deco: "decoration-warning/80", dot: "bg-warning" },
+  info: { bg: "bg-info/28", deco: "decoration-info/80", dot: "bg-info" },
+  danger: { bg: "bg-danger/28", deco: "decoration-danger/80", dot: "bg-danger" },
+};
+
+/** 段落里的一段高亮：按字符区间切成 mark，供答题页选中标注用。 */
+export type ParagraphMark = {
+  id: string;
+  start: number;
+  end: number;
+  hasNote: boolean;
+  color?: AnnotationColor;
+};
+
+function renderMarks(
+  text: string,
+  marks: ParagraphMark[],
+  onAnnotationClick?: (id: string) => void,
+): ReactNode {
+  if (marks.length === 0) return text;
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  const ordered = [...marks].sort((a, b) => a.start - b.start);
+  for (const mark of ordered) {
+    const start = Math.max(cursor, Math.min(mark.start, text.length));
+    const end = Math.max(start, Math.min(mark.end, text.length));
+    if (start > cursor) nodes.push(text.slice(cursor, start));
+    if (end > start) {
+      nodes.push(
+        <mark
+          key={mark.id}
+          data-annotation-id={mark.id}
+          title={mark.hasNote ? "点击查看批注" : "点击管理高亮"}
+          onClick={(event) => {
+            event.stopPropagation();
+            onAnnotationClick?.(mark.id);
+          }}
+          className={`cursor-pointer rounded-[3px] px-[1px] text-body ${
+            MARK_STYLES[mark.color ?? "accent"].bg
+          } ${
+            mark.hasNote
+              ? `underline decoration-dashed underline-offset-[3px] ${
+                  MARK_STYLES[mark.color ?? "accent"].deco
+                }`
+              : ""
+          }`}
+        >
+          {text.slice(start, end)}
+        </mark>,
+      );
+    }
+    cursor = Math.max(cursor, end);
+  }
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes;
+}
+
 /** 题目/材料内容：Directions 段渲染成「题目说明」卡片，与正文区分。 */
 export function ContentBlocks({
   content,
   boxed = false,
   translation,
+  annotationScope,
+  marks,
+  onAnnotationClick,
 }: {
   content: RichText;
   boxed?: boolean;
   /** 传了就给材料段落加「点开译文」能力（解析页用）。 */
   translation?: ParagraphTranslation;
+  /** 内容作用域（材料 id），配合 marks 渲染高亮。 */
+  annotationScope?: string;
+  /** 每个段落的高亮区间：key = block index。 */
+  marks?: Record<number, ParagraphMark[]>;
+  onAnnotationClick?: (id: string) => void;
 }) {
   // 材料正文每个段落一个淡色框 + 序号：自带 A)/B) 的用原字母，否则 1 2 3…
   let paragraphIndex = 0;
@@ -134,8 +203,12 @@ export function ContentBlocks({
                 >
                   {label}
                 </span>
-                <p className="flex-1 whitespace-pre-wrap text-[calc(14px*var(--fs))] leading-[1.85] text-body/92">
-                  {body}
+                <p
+                  data-block={index}
+                  data-scope={annotationScope ?? ""}
+                  className="flex-1 whitespace-pre-wrap text-[calc(14px*var(--fs))] leading-[1.85] text-body/92"
+                >
+                  {renderMarks(body, marks?.[index] ?? [], onAnnotationClick)}
                 </p>
                 {canTranslate ? (
                   <span

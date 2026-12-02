@@ -4,14 +4,67 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { ContentBlocks } from "@/components/content";
+import { ContentBlocks, type ParagraphMark } from "@/components/content";
 import { QuestionNavigator } from "@/components/navigator";
 import { QuestionCard, QuestionChips, WordBank, isNumericLabel, questionNumber } from "@/components/quiz";
 import { Badge, Button, EmptyState, ProgressBar } from "@/components/ui";
 import { gradeObjective } from "@/lib/grading";
+import { notifyError } from "@/lib/notify";
 import { useStore } from "@/lib/state";
-import type { Attempt, AnswerValue, Paper, Question, QuestionGrade } from "@/lib/types";
+import type {
+  AnnotationColor,
+  Attempt,
+  AnswerValue,
+  Paper,
+  Question,
+  QuestionGrade,
+  TextAnnotation,
+} from "@/lib/types";
 import { answerIsEmpty } from "@/lib/types";
+
+const ANNOTATION_COLORS: { id: AnnotationColor; label: string; dot: string }[] = [
+  { id: "accent", label: "绿色", dot: "bg-accent" },
+  { id: "warning", label: "黄色", dot: "bg-warning" },
+  { id: "info", label: "蓝色", dot: "bg-info" },
+  { id: "danger", label: "红色", dot: "bg-danger" },
+];
+
+type AnnotationDraft = {
+  scope: string;
+  blockIndex: number;
+  start: number;
+  end: number;
+  text: string;
+  x: number;
+  y: number;
+};
+
+/** 选区端点在段落里的字符偏移（段落内可能有 mark 把文本切碎，所以要遍历文本节点）。 */
+function textOffsetIn(container: Element, node: Node, offset: number): number {
+  if (node === container) {
+    let sum = 0;
+    for (let index = 0; index < offset && index < container.childNodes.length; index += 1) {
+      sum += container.childNodes[index].textContent?.length ?? 0;
+    }
+    return sum;
+  }
+  let total = 0;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let current = walker.nextNode();
+  while (current) {
+    if (current === node) return total + offset;
+    total += current.textContent?.length ?? 0;
+    current = walker.nextNode();
+  }
+  return total;
+}
+
+function elementOf(node: Node | null): Element | null {
+  if (!node) return null;
+  return node.nodeType === Node.ELEMENT_NODE
+    ? (node as Element)
+    : ((node.parentElement as Element | null) ?? null);
+}
 
 export default function QuizPage() {
   const params = useParams<{ id: string }>();
@@ -38,6 +91,15 @@ export default function QuizPage() {
   /* 左右分栏比例：材料占 30%（7:3），可拖分隔条调整并记住 */
   const splitRef = useRef<HTMLDivElement | null>(null);
   const [split, setSplit] = useState(0.7);
+  /* ---------- 材料高亮 / 批注 ---------- */
+  const [annotationDraft, setAnnotationDraft] = useState<AnnotationDraft | null>(null);
+  const [noteMode, setNoteMode] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const [annotationColor, setAnnotationColor] = useState<AnnotationColor>("accent");
+  const [activeAnnotation, setActiveAnnotation] = useState<{ id: string; x: number; y: number } | null>(
+    null,
+  );
+  const pointerRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const saved = window.localStorage.getItem("tsukuquiz.split");
@@ -173,6 +235,114 @@ export default function QuizPage() {
     if (!paper || !question?.materialId) return null;
     return paper.materials.find((item) => item.id === question.materialId) ?? null;
   }, [paper, question]);
+
+  /* ---------- 材料高亮 / 批注：选中 → 浮层；右键也能呼出 ---------- */
+  const annotations = useMemo<TextAnnotation[]>(
+    () => (attempt?.annotations ?? []).filter((item) => item.scope === material?.id),
+    [attempt?.annotations, material?.id],
+  );
+
+  const marksByBlock = useMemo(() => {
+    const map: Record<number, ParagraphMark[]> = {};
+    for (const annotation of annotations) {
+      const list = map[annotation.blockIndex] ?? [];
+      list.push({
+        id: annotation.id,
+        start: annotation.start,
+        end: annotation.end,
+        hasNote: Boolean(annotation.note),
+        color: annotation.color,
+      });
+      map[annotation.blockIndex] = list;
+    }
+    return map;
+  }, [annotations]);
+
+  const persistAnnotations = (next: TextAnnotation[]) => {
+    if (!attempt) return;
+    commit({ ...attempt, annotations: next });
+  };
+
+  const captureSelection = (fallback?: { x: number; y: number }) => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    const startBlock = elementOf(range.startContainer)?.closest("[data-block]");
+    const endBlock = elementOf(range.endContainer)?.closest("[data-block]");
+    if (!startBlock || !endBlock) return;
+    if (startBlock !== endBlock) {
+      notifyError("暂时只支持在同一段里选中后标注（跨段落的选择请分段标）");
+      return;
+    }
+    const text = selection.toString().replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const start = textOffsetIn(startBlock, range.startContainer, range.startOffset);
+    const end = textOffsetIn(startBlock, range.endContainer, range.endOffset);
+    const rect = range.getBoundingClientRect();
+    setAnnotationDraft({
+      scope: startBlock.getAttribute("data-scope") ?? "",
+      blockIndex: Number(startBlock.getAttribute("data-block")),
+      start: Math.min(start, end),
+      end: Math.max(start, end),
+      text,
+      x: fallback?.x ?? rect.left + rect.width / 2,
+      y: (fallback?.y ?? rect.bottom) + 8,
+    });
+    setNoteMode(false);
+    setNoteText("");
+  };
+
+  const addAnnotation = (withNote: boolean) => {
+    if (!annotationDraft) return;
+    const annotation: TextAnnotation = {
+      id: `ann-${Date.now().toString(36)}-${Math.round(Math.random() * 1e4)}`,
+      scope: annotationDraft.scope,
+      blockIndex: annotationDraft.blockIndex,
+      start: annotationDraft.start,
+      end: annotationDraft.end,
+      text: annotationDraft.text,
+      note: withNote ? noteText.trim() || undefined : undefined,
+      color: annotationColor,
+      createdAt: Date.now(),
+    };
+    persistAnnotations([...annotations, annotation]);
+    setAnnotationDraft(null);
+    setNoteMode(false);
+    setNoteText("");
+    window.getSelection()?.removeAllRanges();
+  };
+
+  const recolorAnnotation = (id: string, color: AnnotationColor) => {
+    persistAnnotations(
+      annotations.map((item) => (item.id === id ? { ...item, color } : item)),
+    );
+  };
+
+  const removeAnnotation = (id: string) => {
+    persistAnnotations(annotations.filter((item) => item.id !== id));
+    setActiveAnnotation(null);
+  };
+
+  const clearAnnotations = () => {
+    if (!attempt) return;
+    const rest = (attempt.annotations ?? []).filter((item) => item.scope !== material?.id);
+    commit({ ...attempt, annotations: rest });
+    setActiveAnnotation(null);
+    setAnnotationDraft(null);
+  };
+
+  /* Esc 收起标注浮层 */
+  useEffect(() => {
+    if (!annotationDraft && !activeAnnotation) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setAnnotationDraft(null);
+      setNoteMode(false);
+      setActiveAnnotation(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [annotationDraft, activeAnnotation]);
 
   const narrowPane = 1 - split < 0.45;
 
@@ -453,10 +623,74 @@ export default function QuizPage() {
                 <span className="truncate text-[calc(12.5px*var(--fs))] font-medium text-body">
                   {material.title || "阅读材料"}
                 </span>
+                <span className="shrink-0 text-[calc(10px*var(--fs))] text-faint">
+                  {annotations.length > 0 ? `${annotations.length} 处标注` : "选中文字可高亮 / 批注"}
+                </span>
+                {annotations.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={clearAnnotations}
+                    className="ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-[calc(10px*var(--fs))] text-faint transition hover:text-danger"
+                    title="清空这篇材料上的所有高亮与批注"
+                  >
+                    清空标注
+                  </button>
+                ) : null}
               </div>
-              <div ref={materialRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+              <div
+                ref={materialRef}
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+                onMouseDown={(event) => {
+                  pointerRef.current = { x: event.clientX, y: event.clientY };
+                }}
+                onMouseUp={() => {
+                  window.setTimeout(() => captureSelection(), 0);
+                }}
+                onContextMenu={(event) => {
+                  const markElement = (event.target as HTMLElement).closest(
+                    "[data-annotation-id]",
+                  );
+                  if (markElement) {
+                    event.preventDefault();
+                    setActiveAnnotation({
+                      id: markElement.getAttribute("data-annotation-id") ?? "",
+                      x: event.clientX,
+                      y: event.clientY,
+                    });
+                    return;
+                  }
+                  const selection = window.getSelection();
+                  if (selection && !selection.isCollapsed) {
+                    event.preventDefault();
+                    captureSelection({ x: event.clientX, y: event.clientY });
+                  }
+                }}
+                onClick={(event) => {
+                  const markElement = (event.target as HTMLElement).closest(
+                    "[data-annotation-id]",
+                  );
+                  if (!markElement) return;
+                  setActiveAnnotation({
+                    id: markElement.getAttribute("data-annotation-id") ?? "",
+                    x: pointerRef.current.x || event.clientX,
+                    y: pointerRef.current.y || event.clientY,
+                  });
+                }}
+              >
                 <div className="rounded-2xl border border-line bg-surface-2 p-3">
-                  <ContentBlocks content={material.content} boxed />
+                  <ContentBlocks
+                    content={material.content}
+                    boxed
+                    annotationScope={material.id}
+                    marks={marksByBlock}
+                    onAnnotationClick={(id) =>
+                      setActiveAnnotation({
+                        id,
+                        x: pointerRef.current.x || window.innerWidth / 2,
+                        y: pointerRef.current.y || window.innerHeight / 2,
+                      })
+                    }
+                  />
                 </div>
               </div>
             </section>
@@ -534,6 +768,117 @@ export default function QuizPage() {
         )}
       </div>
       {footer}
+      {annotationDraft ? (
+        <div
+          className="fixed z-[75] w-[380px] rounded-2xl border border-line-strong bg-panel px-4 py-3 shadow-[var(--shadow-strong)]"
+          style={{
+            left: Math.min(
+              Math.max(12, annotationDraft.x - 190),
+              Math.max(12, window.innerWidth - 396),
+            ),
+            top: Math.min(annotationDraft.y, Math.max(12, window.innerHeight - 200)),
+          }}
+        >
+          {noteMode ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-[calc(10.5px*var(--fs))] text-faint">
+                  给「{annotationDraft.text.slice(0, 16)}
+                  {annotationDraft.text.length > 16 ? "…" : ""}」写批注
+                </span>
+                <ColorSwatches value={annotationColor} onChange={setAnnotationColor} />
+              </div>
+              <textarea
+                autoFocus
+                rows={3}
+                value={noteText}
+                onChange={(event) => setNoteText(event.target.value)}
+                placeholder="例如：定位句；转折后才是重点；同义替换 potential→possible"
+                className={`${"w-full resize-y rounded-lg border border-line bg-field px-2.5 py-1.5 text-[calc(12px*var(--fs))] text-body outline-none placeholder:text-faint focus:border-accent/50"}`}
+              />
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  size="sm"
+                  kind="ghost"
+                  onClick={() => {
+                    setAnnotationDraft(null);
+                    setNoteMode(false);
+                  }}
+                >
+                  取消
+                </Button>
+                <Button kind="primary" onClick={() => addAnnotation(true)}>
+                  保存批注
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-[calc(11px*var(--fs))] text-faint">
+                  已选 {annotationDraft.text.length} 字
+                </span>
+                <ColorSwatches value={annotationColor} onChange={setAnnotationColor} />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+              <Button kind="primary" onClick={() => addAnnotation(false)}>
+                高亮
+              </Button>
+              <Button kind="secondary" onClick={() => setNoteMode(true)}>
+                批注
+              </Button>
+              <button
+                type="button"
+                onClick={() => setAnnotationDraft(null)}
+                className="shrink-0 rounded-md px-1.5 text-[calc(13px*var(--fs))] text-faint transition hover:text-body"
+              >
+                ×
+              </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null}
+      {activeAnnotation ? (() => {
+        const annotation = annotations.find((item) => item.id === activeAnnotation.id);
+        if (!annotation) return null;
+        return (
+          <div
+            className="fixed z-[75] w-[300px] rounded-xl border border-warning/35 bg-panel px-3 py-2.5 shadow-[var(--shadow-strong)]"
+            style={{
+              left: Math.min(
+                Math.max(12, activeAnnotation.x - 150),
+                Math.max(12, window.innerWidth - 318),
+              ),
+              top: Math.min(activeAnnotation.y + 10, Math.max(12, window.innerHeight - 180)),
+            }}
+          >
+            <div className="text-[calc(10.5px*var(--fs))] text-warning">
+              {annotation.note ? "批注" : "高亮"}
+              <span className="ml-1 text-faint">
+                「{annotation.text.slice(0, 18)}
+                {annotation.text.length > 18 ? "…" : ""}」
+              </span>
+            </div>
+            <div className="mt-1 max-h-[110px] overflow-y-auto whitespace-pre-wrap text-[calc(12px*var(--fs))] leading-relaxed text-muted">
+              {annotation.note || "（只是高亮，没有文字批注）"}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <ColorSwatches
+                value={annotation.color ?? "accent"}
+                onChange={(color) => recolorAnnotation(annotation.id, color)}
+              />
+              <span className="ml-auto" />
+              <Button size="sm" kind="danger" onClick={() => removeAnnotation(annotation.id)}>
+                删除
+              </Button>
+              <Button size="sm" kind="ghost" onClick={() => setActiveAnnotation(null)}>
+                关闭
+              </Button>
+            </div>
+          </div>
+        );
+      })() : null}
       {confirmOverlay}
       {navOpen ? (
         <QuestionNavigator
@@ -544,6 +889,35 @@ export default function QuizPage() {
           onClose={() => setNavOpen(false)}
         />
       ) : null}
+    </div>
+  );
+}
+
+function ColorSwatches({
+  value,
+  onChange,
+}: {
+  value: AnnotationColor;
+  onChange: (color: AnnotationColor) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {ANNOTATION_COLORS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          title={item.label}
+          aria-label={item.label}
+          onClick={() => onChange(item.id)}
+          className={`grid h-6 w-6 place-items-center rounded-full ${item.dot} text-[11px] font-semibold text-black/70 transition ${
+            value === item.id
+              ? "scale-110 ring-2 ring-line-strong ring-offset-2 ring-offset-[var(--panel)]"
+              : "opacity-65 hover:opacity-100"
+          }`}
+        >
+          {value === item.id ? "✓" : ""}
+        </button>
+      ))}
     </div>
   );
 }
